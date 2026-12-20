@@ -1,0 +1,331 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  PARENT
+  TUTOR
+}
+
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+}
+
+enum TutorStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum RequestStatus {
+  OPEN
+  ASSIGNED
+  CLOSED
+}
+
+enum TeachingMode {
+  HOME
+  ONLINE
+}
+
+enum ContractStatus {
+  ACTIVE
+  COMPLETED
+  CANCELLED
+}
+
+enum SessionStatus {
+  SUBMITTED
+  APPROVED
+  DISPUTED
+  REJECTED
+}
+
+enum PayoutStatus {
+  CREATED
+  PAID
+}
+
+enum DocumentType {
+  ID
+  CERTIFICATE
+  CV
+}
+
+enum ReportChannel {
+  NONE
+  TELEGRAM
+}
+
+enum ReportFrequency {
+  DAILY
+  WEEKLY
+  MONTHLY
+}
+
+model User {
+  id           String     @id @default(cuid())
+  name         String
+  email        String     @unique
+  phone        String
+  passwordHash String
+  role         Role
+  status       UserStatus @default(ACTIVE)
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  tutor     Tutor?
+  parent    Parent?
+  auditLogs AuditLog[]
+
+  @@map("users")
+}
+
+model Parent {
+  userId          String          @id
+  address         String
+  city            String
+  latitude        Decimal?        @db.Decimal(9, 6)
+  longitude       Decimal?        @db.Decimal(9, 6)
+  telegramChatId  String?         @unique
+  reportChannel   ReportChannel   @default(NONE)
+  reportFrequency ReportFrequency @default(MONTHLY)
+
+  user       User            @relation(fields: [userId], references: [id])
+  children   Child[]
+  requests   TutorRequest[]
+  contracts  Contract[]
+  payments   ParentPayment[]
+  ratings    Rating[]
+
+  @@map("parents")
+}
+
+model Child {
+  id       String @id @default(cuid())
+  parentId String
+  name     String
+  age      Int
+  grade    String
+  school   String
+  notes    String?
+
+  parent   Parent         @relation(fields: [parentId], references: [userId])
+  requests TutorRequest[]
+
+  @@index([parentId])
+  @@map("children")
+}
+
+model TutorRequest {
+  id        String        @id @default(cuid())
+  parentId  String
+  childId   String
+  subject   String
+  mode      TeachingMode
+  schedule  String
+  budget    Decimal       @db.Decimal(12, 2)
+  status    RequestStatus @default(OPEN)
+  createdAt DateTime      @default(now())
+
+  parent   Parent    @relation(fields: [parentId], references: [userId])
+  child    Child     @relation(fields: [childId], references: [id])
+  contract Contract?
+
+  @@index([parentId])
+  @@index([status])
+  @@map("requests")
+}
+
+model Tutor {
+  userId        String      @id
+  bio           String
+  subjects      String[]
+  area          String
+  hourlyRate    Decimal     @db.Decimal(12, 2)
+  status        TutorStatus @default(PENDING)
+  rejectReason  String?
+  ratingAverage   Decimal      @default(0) @db.Decimal(4, 2)
+  ratingCount     Int          @default(0)
+  telegramChatId  String?      @unique
+  reportChannel   ReportChannel @default(NONE)
+  createdAt       DateTime     @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  user       User             @relation(fields: [userId], references: [id])
+  education  TutorEducation[]
+  documents  TutorDocument[]
+  contracts  Contract[]
+  payouts    Payout[]
+  ratings    Rating[]
+
+  @@index([status])
+  @@map("tutors")
+}
+
+model TutorEducation {
+  id          String @id @default(cuid())
+  tutorId     String
+  degree      String
+  institution String
+  year        Int
+
+  tutor Tutor @relation(fields: [tutorId], references: [userId])
+
+  @@index([tutorId])
+  @@map("tutor_education")
+}
+
+model TutorDocument {
+  id         String       @id @default(cuid())
+  tutorId    String
+  type       DocumentType
+  filePath   String       @unique
+  mimeType   String
+  fileSize   Int
+  uploadedAt DateTime     @default(now())
+
+  tutor Tutor @relation(fields: [tutorId], references: [userId])
+
+  @@index([tutorId])
+  @@map("tutor_documents")
+}
+
+model Contract {
+  id                String         @id @default(cuid())
+  requestId         String         @unique
+  tutorId           String
+  parentId          String
+  hourlyRate        Decimal        @db.Decimal(12, 2)
+  commissionPercent Decimal        @default(30) @db.Decimal(5, 2)
+  startDate         DateTime       @db.Date
+  endDate           DateTime?      @db.Date
+  status            ContractStatus @default(ACTIVE)
+  createdAt         DateTime       @default(now())
+
+  request TutorRequest @relation(fields: [requestId], references: [id])
+  tutor   Tutor        @relation(fields: [tutorId], references: [userId])
+  parent  Parent       @relation(fields: [parentId], references: [userId])
+
+  sessions SessionLog[]
+  rating   Rating?
+
+  @@index([parentId])
+  @@index([tutorId])
+  @@map("contracts")
+}
+
+model SessionLog {
+  id                 String        @id @default(cuid())
+  contractId         String
+  date               DateTime      @db.Date
+  hours              Decimal       @db.Decimal(6, 2)
+  lessonTaught       String
+  extraNotes         String?
+  status             SessionStatus @default(SUBMITTED)
+  approvalNote       String?
+  approvedAt         DateTime?
+  rateSnapshot       Decimal?      @db.Decimal(12, 2)
+  commissionSnapshot Decimal?      @db.Decimal(5, 2)
+  billedAmount       Decimal?      @db.Decimal(14, 2)
+  tutorAmount        Decimal?      @db.Decimal(14, 2)
+  adminAmount        Decimal?      @db.Decimal(14, 2)
+  payoutId           String?
+  createdAt          DateTime      @default(now())
+
+  contract Contract @relation(fields: [contractId], references: [id])
+  payout   Payout?  @relation(fields: [payoutId], references: [id])
+
+  @@index([contractId, date])
+  @@index([status, payoutId])
+  @@map("session_logs")
+}
+
+model Payout {
+  id          String       @id @default(cuid())
+  tutorId     String
+  fromDate    DateTime     @db.Date
+  toDate      DateTime     @db.Date
+  totalHours  Decimal      @db.Decimal(10, 2)
+  totalBilled Decimal      @db.Decimal(14, 2)
+  tutorAmount Decimal      @db.Decimal(14, 2)
+  adminAmount Decimal      @db.Decimal(14, 2)
+  status      PayoutStatus @default(CREATED)
+  paidAt      DateTime?
+  method      String?
+  createdAt   DateTime     @default(now())
+
+  tutor    Tutor        @relation(fields: [tutorId], references: [userId])
+  sessions SessionLog[]
+
+  @@index([tutorId])
+  @@map("payouts")
+}
+
+model ParentPayment {
+  id        String   @id @default(cuid())
+  parentId  String
+  fromDate  DateTime @db.Date
+  toDate    DateTime @db.Date
+  amount    Decimal  @db.Decimal(14, 2)
+  method    String
+  reference String?
+  paidAt    DateTime
+  createdAt DateTime @default(now())
+
+  parent Parent @relation(fields: [parentId], references: [userId])
+
+  @@index([parentId])
+  @@map("parent_payments")
+}
+
+model Rating {
+  id         String   @id @default(cuid())
+  contractId String   @unique
+  parentId   String
+  tutorId    String
+  stars      Int
+  comment    String?
+  createdAt  DateTime @default(now())
+
+  contract Contract @relation(fields: [contractId], references: [id])
+  parent   Parent   @relation(fields: [parentId], references: [userId])
+  tutor    Tutor    @relation(fields: [tutorId], references: [userId])
+
+  @@index([tutorId])
+  @@map("ratings")
+}
+
+model Settings {
+  id                       Int             @id @default(1)
+  defaultCommissionPercent Decimal         @default(30) @db.Decimal(5, 2)
+  defaultReportChannel     ReportChannel   @default(NONE)
+  defaultReportFrequency   ReportFrequency @default(MONTHLY)
+  payAfterCollection       Boolean         @default(false)
+  updatedAt                DateTime        @updatedAt
+
+  @@map("settings")
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorId    String
+  action     String
+  entityType String
+  entityId   String
+  details    Json?
+  createdAt  DateTime @default(now())
+
+  actor User @relation(fields: [actorId], references: [id])
+
+  @@index([actorId])
+  @@index([createdAt])
+  @@map("audit_log")
+}
