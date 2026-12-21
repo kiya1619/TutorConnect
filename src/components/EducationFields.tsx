@@ -21,7 +21,7 @@ export default function EducationFields() {
             <div className="grid gap-4 md:grid-cols-3">
 
               <label>
-                Degree
+                Degree / Diploma
                 <input
                   name={`degree_${index}`}
                   placeholder="BSc Mathematics"

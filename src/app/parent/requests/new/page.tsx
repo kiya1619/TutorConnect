@@ -2,7 +2,6 @@ import Link from "next/link";
 import { requireRole } from "@/lib/access";
 import { db } from "@/lib/db";
 import { createTutorRequest } from "@/actions/parent";
-import ParentNavigation from "@/components/ParentNavigation";
 import SubmitButton from "@/components/SubmitButton";
 
 export default async function NewRequestPage({
@@ -38,8 +37,6 @@ export default async function NewRequestPage({
       <h1 className="mb-6 text-3xl font-bold">
         Request a tutor
       </h1>
-
-      <ParentNavigation />
 
       {children.length === 0 ? (
         <section className="card text-center">

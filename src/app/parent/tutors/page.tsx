@@ -1,18 +1,30 @@
 import { requireRole } from "@/lib/access";
 import { db } from "@/lib/db";
-import ParentNavigation from "@/components/ParentNavigation";
+import ParentTutorsTable from "@/components/ParentTutorsTable";
 
-export default async function AssignedTutorsPage() {
+export default async function AssignedTutorsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{
+    success?: string;
+    error?: string;
+  }>;
+}) {
   const user = await requireRole("PARENT");
+  const params = await searchParams;
 
   const contracts = await db.contract.findMany({
     where: {
       parentId: user.id,
-      status: "ACTIVE",
+      status: {
+        in: ["ACTIVE", "CANCELLED"],
+      },
 
       request: {
         parentId: user.id,
-        status: "ASSIGNED",
+        status: {
+          in: ["ASSIGNED", "CLOSED"],
+        },
         child: {
           parentId: user.id,
         },
@@ -23,6 +35,15 @@ export default async function AssignedTutorsPage() {
       id: true,
       hourlyRate: true,
       startDate: true,
+      endDate: true,
+      status: true,
+
+      rating: {
+        select: {
+          stars: true,
+          comment: true,
+        },
+      },
 
       request: {
         select: {
@@ -41,6 +62,18 @@ export default async function AssignedTutorsPage() {
       tutor: {
         select: {
           bio: true,
+          area: true,
+          subjects: true,
+          profilePicture: true,
+
+          education: {
+            select: {
+              degree: true,
+              institution: true,
+              year: true,
+            },
+            orderBy: { year: "desc" },
+          },
 
           user: {
             select: {
@@ -68,12 +101,22 @@ export default async function AssignedTutorsPage() {
         My tutors
       </h1>
 
-      <ParentNavigation />
+      {params.success === "rating" && (
+        <div className="alert-success mb-6">
+          Tutor rating submitted successfully.
+        </div>
+      )}
 
-      {contracts.length === 0 && (
+      {params.error && (
+        <div className="alert-error mb-6">
+          The rating could not be submitted. Please try again.
+        </div>
+      )}
+
+      {contracts.length === 0 ? (
         <div className="card text-center">
           <h2 className="text-xl font-bold">
-            No active tutors yet
+            No tutors yet
           </h2>
 
           <p className="mt-3 text-slate-500">
@@ -81,97 +124,38 @@ export default async function AssignedTutorsPage() {
             your request is approved and assigned.
           </p>
         </div>
+      ) : (
+        <ParentTutorsTable
+          currency={currency}
+          tutors={contracts.map((contract) => ({
+            id: contract.id,
+            tutorName: contract.tutor.user.name,
+            subject: contract.request.subject,
+            childName: contract.request.child.name,
+            status:
+              contract.status === "CANCELLED"
+                ? "CANCELLED"
+                : "ACTIVE",
+            mode: contract.request.mode,
+            hourlyRate: contract.hourlyRate.toFixed(2),
+            startDate:
+              contract.startDate.toISOString().slice(0, 10),
+            endDate:
+              contract.endDate
+                ? contract.endDate.toISOString().slice(0, 10)
+                : null,
+            schedule: contract.request.schedule,
+            bio: contract.tutor.bio,
+            area: contract.tutor.area,
+            subjects: contract.tutor.subjects,
+            profilePicture: contract.tutor.profilePicture,
+            education: contract.tutor.education,
+            email: contract.tutor.user.email,
+            phone: contract.tutor.user.phone,
+            rating: contract.rating,
+          }))}
+        />
       )}
-
-      <div className="space-y-6">
-        {contracts.map((contract) => (
-          <article key={contract.id} className="card">
-
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <h2 className="text-2xl font-bold">
-                  {contract.tutor.user.name}
-                </h2>
-
-                <p className="mt-2 text-slate-500">
-                  {contract.request.subject}
-                  {" for "}
-                  {contract.request.child.name}
-                </p>
-              </div>
-
-              <span className="badge bg-emerald-100 text-emerald-800">
-                ACTIVE
-              </span>
-            </div>
-
-            <p className="mt-5 whitespace-pre-wrap leading-7 text-slate-600">
-              {contract.tutor.bio}
-            </p>
-
-            <div className="mt-6 grid gap-5 rounded-xl bg-slate-50 p-5 md:grid-cols-2">
-
-              <div>
-                <p className="text-sm text-slate-500">
-                  Phone number
-                </p>
-
-                <a
-                  className="mt-1 block font-semibold text-teal-700"
-                  href={`tel:${contract.tutor.user.phone}`}
-                >
-                  {contract.tutor.user.phone}
-                </a>
-              </div>
-
-              <div>
-                <p className="text-sm text-slate-500">
-                  Email
-                </p>
-
-                <a
-                  className="mt-1 block break-all font-semibold text-teal-700"
-                  href={`mailto:${contract.tutor.user.email}`}
-                >
-                  {contract.tutor.user.email}
-                </a>
-              </div>
-
-              <div>
-                <p className="text-sm text-slate-500">
-                  Hourly rate
-                </p>
-
-                <p className="mt-1 font-semibold">
-                  {currency} {contract.hourlyRate.toFixed(2)}
-                </p>
-              </div>
-
-              <div>
-                <p className="text-sm text-slate-500">
-                  Start date
-                </p>
-
-                <p className="mt-1 font-semibold">
-                  {contract.startDate.toISOString().slice(0, 10)}
-                </p>
-              </div>
-
-            </div>
-
-            <div className="mt-5">
-              <p className="font-semibold">
-                Schedule · {contract.request.mode}
-              </p>
-
-              <p className="mt-2 whitespace-pre-wrap text-slate-600">
-                {contract.request.schedule}
-              </p>
-            </div>
-
-          </article>
-        ))}
-      </div>
     </div>
   );
 }

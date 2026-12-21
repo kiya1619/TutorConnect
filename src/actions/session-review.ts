@@ -15,6 +15,7 @@ import { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
+import { createParentNotification } from "@/lib/notifications";
 
 const logIdSchema = z.union([
   z.string().uuid(),
@@ -72,6 +73,11 @@ export async function reviewSession(form: FormData) {
   }
 
   let outcome = "invalid";
+  const notificationTarget: {
+    value:
+      | { parentId: string; subject: string }
+      | null;
+  } = { value: null };
 
   try {
     outcome = await db.$transaction(
@@ -90,6 +96,13 @@ export async function reviewSession(form: FormData) {
                 startDate: true,
                 endDate: true,
                 status: true,
+                parentId: true,
+
+                request: {
+                  select: {
+                    subject: true,
+                  },
+                },
               },
             },
           },
@@ -158,6 +171,11 @@ export async function reviewSession(form: FormData) {
             return "reviewed";
           }
 
+          notificationTarget.value = {
+            parentId: log.contract.parentId,
+            subject: log.contract.request.subject,
+          };
+
           await tx.auditLog.create({
             data: {
               actorId: admin.id,
@@ -215,6 +233,13 @@ export async function reviewSession(form: FormData) {
           return "reviewed";
         }
 
+        if (nextStatus === "REJECTED") {
+          notificationTarget.value = {
+            parentId: log.contract.parentId,
+            subject: log.contract.request.subject,
+          };
+        }
+
         await tx.auditLog.create({
           data: {
             actorId: admin.id,
@@ -250,6 +275,28 @@ export async function reviewSession(form: FormData) {
   }
 
   refreshSessions();
+
+  if (
+    notificationTarget.value &&
+    (outcome === "approved" || outcome === "rejected")
+  ) {
+    await createParentNotification({
+      parentId: notificationTarget.value.parentId,
+      type:
+        outcome === "approved"
+          ? "SESSION_APPROVED"
+          : "SESSION_REJECTED",
+      title:
+        outcome === "approved"
+          ? "Session approved"
+          : "Session rejected",
+      message:
+        outcome === "approved"
+          ? `A session for ${notificationTarget.value.subject} was approved.`
+          : `A session for ${notificationTarget.value.subject} was rejected.`,
+      href: "/parent/sessions",
+    });
+  }
 
   if (
     !["approved", "disputed", "rejected"]

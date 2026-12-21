@@ -1,6 +1,5 @@
 import { requireRole } from "@/lib/access";
 import { db } from "@/lib/db";
-import ParentNavigation from "@/components/ParentNavigation";
 import ChildForm from "@/components/ChildForm";
 
 export default async function ChildrenPage({
@@ -31,8 +30,6 @@ export default async function ChildrenPage({
       <h1 className="mb-6 text-3xl font-bold">
         My children
       </h1>
-
-      <ParentNavigation />
 
       <div className="space-y-5">
 

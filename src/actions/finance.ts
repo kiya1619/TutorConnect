@@ -7,6 +7,7 @@ import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { requireRole } from "@/lib/access";
 import { sendTelegramTutorMessage } from "@/actions/reports";
+import { createParentNotification } from "@/lib/notifications";
 
 const dateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 
@@ -101,7 +102,7 @@ export async function markPayoutPaid(formData: FormData) {
 
   await sendTelegramTutorMessage(
     payout.tutorId,
-    `TutorConnect: Your payout was marked paid. Amount: ${payout.tutorAmount.toFixed(2)}. Method: ${method.data}.`
+    `አስተማሪ ለልጄ: Your payout was marked paid. Amount: ${payout.tutorAmount.toFixed(2)}. Method: ${method.data}.`
   );
 
   revalidatePath("/admin/finance");
@@ -142,6 +143,15 @@ export async function recordParentPayment(formData: FormData) {
       reference: parsed.data.reference,
       paidAt: new Date(),
     },
+  });
+
+  await createParentNotification({
+    parentId: parsed.data.parentId,
+    type: "PARENT_PAYMENT_RECORDED",
+    title: "Parent payment recorded",
+    message:
+      `A payment of ${parsed.data.amount} was recorded for your account.`,
+    href: "/parent/sessions",
   });
 
   revalidatePath("/admin/finance");

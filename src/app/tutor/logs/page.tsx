@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { requireRole } from "@/lib/access";
 import { db } from "@/lib/db";
-import SessionBadge from "@/components/SessionBadge";
+import TutorLogsTable from "@/components/TutorLogsTable";
 import { formatSessionDate } from "@/lib/session-dates";
 import type { SessionStatus } from "@prisma/client";
 
@@ -11,6 +11,8 @@ export default async function TutorLogsPage({
   searchParams: Promise<{
     status?: string;
     success?: string;
+    date?: string;
+    child?: string;
   }>;
 }) {
   const tutor = await requireRole("TUTOR");
@@ -28,13 +30,12 @@ export default async function TutorLogsPage({
     (status) => status === params.status
   );
 
-  const logs = await db.sessionLog.findMany({
+  const allLogs = await db.sessionLog.findMany({
     where: {
       contract: {
         tutorId: tutor.id,
       },
 
-      ...(selected ? { status: selected } : {}),
     },
 
     select: {
@@ -55,6 +56,7 @@ export default async function TutorLogsPage({
 
               child: {
                 select: {
+                  id: true,
                   name: true,
                 },
               },
@@ -69,6 +71,48 @@ export default async function TutorLogsPage({
       { createdAt: "desc" },
     ],
   });
+
+  const statusLogs = selected
+    ? allLogs.filter((log) => log.status === selected)
+    : allLogs;
+
+  const validDateFilter =
+    params.date && /^\d{4}-\d{2}-\d{2}$/.test(params.date)
+      ? params.date
+      : "";
+
+  const logs = statusLogs.filter((log) => {
+    const dateValue = log.date.toISOString().slice(0, 10);
+    const matchesDate =
+      !validDateFilter || dateValue === validDateFilter;
+    const matchesChild =
+      !params.child ||
+      log.contract.request.child.id === params.child;
+
+    return matchesDate && matchesChild;
+  });
+
+  const children = [...new Map(
+    statusLogs.map((log) => {
+      const child = log.contract.request.child;
+      return [child.id, child.name];
+    })
+  )].map(([id, name]) => ({ id, name }));
+
+  const filterParams = [
+    validDateFilter
+      ? `date=${encodeURIComponent(validDateFilter)}`
+      : "",
+    params.child
+      ? `child=${encodeURIComponent(params.child)}`
+      : "",
+  ].filter(Boolean).join("&");
+
+  const statusHref = (status?: SessionStatus) =>
+    `/tutor/logs?${[
+      status ? `status=${status}` : "",
+      filterParams,
+    ].filter(Boolean).join("&")}`;
 
   const currency =
     process.env.DEFAULT_CURRENCY || "USD";
@@ -89,7 +133,7 @@ export default async function TutorLogsPage({
       <nav className="mb-7 flex flex-wrap gap-2">
 
         <Link
-          href="/tutor/logs"
+          href={statusHref()}
           className={
             !selected ? "btn" : "btn btn-secondary"
           }
@@ -100,7 +144,7 @@ export default async function TutorLogsPage({
         {statuses.map((status) => (
           <Link
             key={status}
-            href={`/tutor/logs?status=${status}`}
+            href={statusHref(status)}
             className={
               selected === status
                 ? "btn"
@@ -113,6 +157,49 @@ export default async function TutorLogsPage({
         ))}
 
       </nav>
+
+      <form
+        method="get"
+        className="card mb-7 grid gap-4 md:grid-cols-[1fr_1fr_auto]"
+      >
+        {selected && (
+          <input type="hidden" name="status" value={selected} />
+        )}
+
+        <label>
+          Filter by date
+          <input
+            type="date"
+            name="date"
+            defaultValue={validDateFilter}
+          />
+        </label>
+
+        <label>
+          Filter by child
+          <select name="child" defaultValue={params.child || ""}>
+            <option value="">All children</option>
+            {children.map((child) => (
+              <option key={child.id} value={child.id}>
+                {child.name}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        <div className="flex items-end gap-2">
+          <button type="submit" className="btn">
+            Apply filters
+          </button>
+
+          <Link
+            href={statusHref(selected)}
+            className="btn btn-secondary"
+          >
+            Clear
+          </Link>
+        </div>
+      </form>
 
       {logs.length === 0 && (
         <section className="card text-center">
@@ -131,106 +218,27 @@ export default async function TutorLogsPage({
         </section>
       )}
 
-      <div className="space-y-5">
-
-        {logs.map((log) => (
-          <article key={log.id} className="card">
-
-            <div className="flex flex-wrap items-start justify-between gap-4">
-
-              <div>
-                <h2 className="text-xl font-bold">
-                  {log.contract.request.subject}
-                </h2>
-
-                <p className="mt-2 text-slate-500">
-                  {log.contract.request.child.name}
-                </p>
-              </div>
-
-              <SessionBadge status={log.status} />
-
-            </div>
-
-            <div className="mt-5 grid gap-4 rounded-xl bg-slate-50 p-5 md:grid-cols-3">
-
-              <div>
-                <p className="text-sm text-slate-500">
-                  Date
-                </p>
-
-                <p className="mt-1 font-semibold">
-                  {formatSessionDate(log.date)}
-                </p>
-              </div>
-
-              <div>
-                <p className="text-sm text-slate-500">
-                  Hours
-                </p>
-
-                <p className="mt-1 font-semibold">
-                  {log.hours.toFixed(2)}
-                </p>
-              </div>
-
-              <div>
-                <p className="text-sm text-slate-500">
-                  Approved earnings
-                </p>
-
-                <p className="mt-1 font-bold text-teal-700">
-                  {log.status === "APPROVED" &&
-                   log.tutorAmount !== null
-                    ? `${currency} ${log.tutorAmount.toFixed(2)}`
-                    : "—"}
-                </p>
-              </div>
-
-            </div>
-
-            <h3 className="mt-6 font-semibold">
-              Lesson taught
-            </h3>
-
-            <p className="mt-2 whitespace-pre-wrap leading-7 text-slate-600">
-              {log.lessonTaught}
-            </p>
-
-            {log.extraNotes && (
-              <div className="mt-4">
-                <h3 className="font-semibold">
-                  Additional notes
-                </h3>
-
-                <p className="mt-2 whitespace-pre-wrap text-slate-600">
-                  {log.extraNotes}
-                </p>
-              </div>
-            )}
-
-            {log.approvalNote &&
-              (
-                log.status === "DISPUTED" ||
-                log.status === "REJECTED"
-              ) && (
-                <div className="mt-5 rounded-xl bg-amber-50 p-5 text-amber-900">
-
-                  <p className="font-semibold">
-                    Administrator feedback
-                  </p>
-
-                  <p className="mt-2 whitespace-pre-wrap">
-                    {log.approvalNote}
-                  </p>
-
-                </div>
-            )}
-
-          </article>
-        ))}
-
-      </div>
+      {logs.length > 0 && (
+        <TutorLogsTable
+          currency={currency}
+          logs={logs.map((log) => ({
+            id: log.id,
+            date: formatSessionDate(log.date),
+            hours: log.hours.toFixed(2),
+            lesson: log.lessonTaught,
+            extraNotes: log.extraNotes,
+            approvalNote: log.approvalNote,
+            status: log.status,
+            earnings:
+              log.status === "APPROVED" &&
+              log.tutorAmount !== null
+                ? log.tutorAmount.toFixed(2)
+                : null,
+            subject: log.contract.request.subject,
+            childName: log.contract.request.child.name,
+          }))}
+        />
+      )}
     </div>
   );
 }

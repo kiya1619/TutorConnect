@@ -7,6 +7,7 @@ import { z } from "zod";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { sendTelegramTutorMessage } from "@/actions/reports";
+import { createParentNotification } from "@/lib/notifications";
 
 const dateSchema = z.string()
   .regex(/^\d{4}-\d{2}-\d{2}$/)
@@ -25,6 +26,16 @@ const dateSchema = z.string()
 const contractEditSchema = z.object({
   contractId: z.string().cuid(),
   startDate: dateSchema,
+});
+
+const terminateContractSchema = z.object({
+  contractId: z.string().cuid(),
+});
+
+const ratingSchema = z.object({
+  contractId: z.string().cuid(),
+  stars: z.coerce.number().int().min(1).max(5),
+  comment: z.string().trim().max(2000),
 });
 
 const assignmentSchema = z.object({
@@ -119,6 +130,218 @@ export async function updateContractStartDate(form: FormData) {
   revalidatePath("/tutor/logs");
 
   redirect("/admin/contracts?success=start-date");
+}
+
+export async function terminateContract(form: FormData) {
+  const admin = await requireRole("ADMIN");
+
+  const result = terminateContractSchema.safeParse({
+    contractId: form.get("contractId"),
+  });
+
+  if (!result.success) {
+    redirect("/admin/contracts?error=invalid");
+  }
+
+  const today = new Date();
+  const endDate = new Date(Date.UTC(
+    today.getUTCFullYear(),
+    today.getUTCMonth(),
+    today.getUTCDate()
+  ));
+
+  const notificationTarget: {
+    value:
+      | { parentId: string; subject: string }
+      | null;
+  } = { value: null };
+
+  try {
+    await db.$transaction(async (tx) => {
+      const contract = await tx.contract.findUnique({
+        where: { id: result.data.contractId },
+        select: {
+          status: true,
+          requestId: true,
+          parentId: true,
+          tutorId: true,
+          request: {
+            select: {
+              subject: true,
+            },
+          },
+        },
+      });
+
+      if (!contract || contract.status !== "ACTIVE") {
+        redirect("/admin/contracts?error=unavailable");
+      }
+
+      notificationTarget.value = {
+        parentId: contract.parentId,
+        subject: contract.request.subject,
+      };
+
+      await tx.contract.update({
+        where: { id: result.data.contractId },
+        data: {
+          status: "CANCELLED",
+          endDate,
+        },
+      });
+
+      await tx.tutorRequest.update({
+        where: { id: contract.requestId },
+        data: { status: "CLOSED" },
+      });
+
+      await tx.auditLog.create({
+        data: {
+          actorId: admin.id,
+          action: "CONTRACT_TERMINATED",
+          entityType: "CONTRACT",
+          entityId: result.data.contractId,
+          details: {
+            parentId: contract.parentId,
+            tutorId: contract.tutorId,
+            requestId: contract.requestId,
+            endDate: endDate.toISOString().slice(0, 10),
+          },
+        },
+      });
+    });
+  } catch (error) {
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === "P2025"
+    ) {
+      redirect("/admin/contracts?error=unavailable");
+    }
+
+    throw error;
+  }
+
+  if (notificationTarget.value) {
+    await createParentNotification({
+      parentId: notificationTarget.value.parentId,
+      type: "CONTRACT_TERMINATED",
+      title: "Tutor contract terminated",
+      message:
+        `Your tutor contract for ${notificationTarget.value.subject} was terminated.`,
+      href: "/parent/tutors",
+    });
+  }
+
+  revalidatePath("/admin/contracts");
+  revalidatePath("/parent");
+  revalidatePath("/parent/requests");
+  revalidatePath("/parent/tutors");
+  revalidatePath("/tutor/contracts");
+
+  redirect("/admin/contracts?success=terminated");
+}
+
+export async function rateTutor(form: FormData) {
+  const parent = await requireRole("PARENT");
+
+  const result = ratingSchema.safeParse({
+    contractId: form.get("contractId"),
+    stars: form.get("stars"),
+    comment: form.get("comment") || "",
+  });
+
+  if (!result.success) {
+    redirect("/parent/tutors?error=rating");
+  }
+
+  let tutorName = "";
+
+  try {
+    await db.$transaction(async (tx) => {
+      const contract = await tx.contract.findFirst({
+        where: {
+          id: result.data.contractId,
+          parentId: parent.id,
+          status: "CANCELLED",
+          rating: null,
+        },
+        select: {
+          tutorId: true,
+        },
+      });
+
+      if (!contract) {
+        redirect("/parent/tutors?error=unavailable");
+      }
+
+      const tutor = await tx.tutor.findUnique({
+        where: { userId: contract.tutorId },
+        select: {
+          ratingAverage: true,
+          ratingCount: true,
+          user: {
+            select: {
+              name: true,
+            },
+          },
+        },
+      });
+
+      if (!tutor) {
+        redirect("/parent/tutors?error=unavailable");
+      }
+
+      tutorName = tutor.user.name;
+
+      await tx.rating.create({
+        data: {
+          contractId: result.data.contractId,
+          parentId: parent.id,
+          tutorId: contract.tutorId,
+          stars: result.data.stars,
+          comment: result.data.comment || null,
+        },
+      });
+
+      const newCount = tutor.ratingCount + 1;
+      const newAverage = tutor.ratingAverage
+        .mul(tutor.ratingCount)
+        .plus(result.data.stars)
+        .div(newCount)
+        .toDecimalPlaces(2);
+
+      await tx.tutor.update({
+        where: { userId: contract.tutorId },
+        data: {
+          ratingAverage: newAverage,
+          ratingCount: newCount,
+        },
+      });
+    });
+  } catch (error) {
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === "P2002"
+    ) {
+      redirect("/parent/tutors?error=rating-exists");
+    }
+
+    await createParentNotification({
+      parentId: parent.id,
+      type: "TUTOR_RATING_SUBMITTED",
+      title: "Tutor rating submitted",
+      message:
+        `Your rating for ${tutorName || "the tutor"} was submitted.`,
+      href: "/parent/tutors",
+    });
+
+    throw error;
+  }
+
+  revalidatePath("/parent/tutors");
+  revalidatePath("/tutor");
+
+  redirect("/parent/tutors?success=rating");
 }
 
 export async function assignTutor(form: FormData) {
@@ -287,13 +510,70 @@ export async function assignTutor(form: FormData) {
 
   const assignedRequest = await db.tutorRequest.findUnique({
     where: { id: data.requestId },
-    select: { subject: true },
+    select: {
+      subject: true,
+      parentId: true,
+      mode: true,
+      child: {
+        select: {
+          name: true,
+        },
+      },
+      contract: {
+        select: {
+          hourlyRate: true,
+          startDate: true,
+          tutor: {
+            select: {
+              profilePicture: true,
+              user: {
+                select: {
+                  name: true,
+                },
+              },
+            },
+          },
+        },
+      },
+    },
   });
 
   await sendTelegramTutorMessage(
     data.tutorId,
-    `TutorConnect: A new contract was assigned to you. Subject: ${assignedRequest?.subject || "Tutoring contract"}. Start date: ${data.startDate}.`
+    `አስተማሪ ለልጄ: A new contract was assigned to you. Subject: ${assignedRequest?.subject || "Tutoring contract"}. Start date: ${data.startDate}.`
   );
+
+  if (assignedRequest) {
+    const tutor = assignedRequest.contract?.tutor;
+    const tutorName =
+      tutor?.user.name || "Your assigned tutor";
+    const hourlyRate =
+      assignedRequest.contract?.hourlyRate.toFixed(2)
+      || data.hourlyRate;
+    const startDate =
+      assignedRequest.contract?.startDate
+        .toISOString()
+        .slice(0, 10) || data.startDate;
+    const currency =
+      process.env.DEFAULT_CURRENCY || "USD";
+
+    const message =
+      `Tutor: ${tutorName}\n` +
+      `Subject: ${assignedRequest.subject}\n` +
+      `Child: ${assignedRequest.child.name}\n` +
+      `Mode: ${assignedRequest.mode}\n` +
+      `Hourly rate: ${currency} ${hourlyRate}\n` +
+      `Start date: ${startDate}`;
+
+    await createParentNotification({
+      parentId: assignedRequest.parentId,
+      type: "CONTRACT_ASSIGNED",
+      title: "Tutor assigned",
+      message,
+      href: "/parent/tutors",
+      profilePicture: tutor?.profilePicture,
+    });
+  }
 
   revalidatePath("/admin/requests");
   revalidatePath("/admin/contracts");

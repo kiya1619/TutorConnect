@@ -1,6 +1,9 @@
 import { requireRole } from "@/lib/access";
 import { db } from "@/lib/db";
-import { updateContractStartDate } from "@/actions/contracts";
+import {
+  terminateContract,
+  updateContractStartDate,
+} from "@/actions/contracts";
 
 export default async function AdminContractsPage({
   searchParams,
@@ -73,6 +76,18 @@ export default async function AdminContractsPage({
         {contracts.length} contracts
       </p>
 
+      {params.success === "terminated" && (
+        <div className="alert-success mb-6">
+          Contract terminated. The parent can now rate the tutor.
+        </div>
+      )}
+
+      {params.error && (
+        <div className="alert-error mb-6">
+          The contract could not be terminated. Please try again.
+        </div>
+      )}
+
       {contracts.length === 0 && (
         <div className="card text-center">
           No contracts have been created yet.
@@ -107,7 +122,11 @@ export default async function AdminContractsPage({
                   </p>
                 </div>
 
-                <span className="badge bg-teal-100 text-teal-800">
+                <span className={`badge ${
+                  contract.status === "ACTIVE"
+                    ? "bg-teal-100 text-teal-800"
+                    : "bg-slate-200 text-slate-700"
+                }`}>
                   {contract.status}
                 </span>
 
@@ -207,10 +226,11 @@ export default async function AdminContractsPage({
                 {contract.request.schedule}
               </p>
 
-              <form
-                action={updateContractStartDate}
-                className="mt-6 flex flex-wrap items-end gap-3 border-t border-slate-200 pt-5"
-              >
+              <div className="mt-6 flex flex-wrap items-end gap-3 border-t border-slate-200 pt-5">
+                <form
+                  action={updateContractStartDate}
+                  className="flex flex-wrap items-end gap-3"
+                >
                 <input
                   type="hidden"
                   name="contractId"
@@ -232,10 +252,25 @@ export default async function AdminContractsPage({
                   />
                 </label>
 
-                <button type="submit" className="btn btn-secondary">
-                  Save start date
-                </button>
-              </form>
+                  <button type="submit" className="btn btn-secondary">
+                    Save start date
+                  </button>
+                </form>
+
+                {contract.status === "ACTIVE" && (
+                  <form action={terminateContract}>
+                    <input
+                      type="hidden"
+                      name="contractId"
+                      value={contract.id}
+                    />
+
+                    <button type="submit" className="btn btn-danger">
+                      Terminate contract
+                    </button>
+                  </form>
+                )}
+              </div>
 
             </article>
           );

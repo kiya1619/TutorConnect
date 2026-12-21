@@ -1,6 +1,5 @@
 import { requireRole } from "@/lib/access";
 import { db } from "@/lib/db";
-import ParentNavigation from "@/components/ParentNavigation";
 import Link from "next/link";
 import { Prisma } from "@prisma/client";
 import { formatSessionDate } from "@/lib/session-dates";
@@ -119,8 +118,6 @@ export default async function ParentSessionsPage({
       <h1 className="mb-6 text-3xl font-bold">
         Session history
       </h1>
-
-      <ParentNavigation />
 
       <div className="mb-7 grid grid-cols-2 gap-4 lg:grid-cols-4">
 

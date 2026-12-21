@@ -84,8 +84,27 @@ model User {
   tutor     Tutor?
   parent    Parent?
   auditLogs AuditLog[]
+  notifications Notification[]
 
   @@map("users")
+}
+
+model Notification {
+  id        String    @id @default(cuid())
+  userId    String
+  type      String
+  title     String
+  message   String
+  href      String
+  profilePicture String?
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([userId, readAt])
+  @@map("notifications")
 }
 
 model Parent {
@@ -152,6 +171,7 @@ model Tutor {
   hourlyRate    Decimal     @db.Decimal(12, 2)
   status        TutorStatus @default(PENDING)
   rejectReason  String?
+  profilePicture String?
   ratingAverage   Decimal      @default(0) @db.Decimal(4, 2)
   ratingCount     Int          @default(0)
   telegramChatId  String?      @unique

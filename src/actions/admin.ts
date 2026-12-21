@@ -81,8 +81,8 @@ export async function reviewTutor(form: FormData) {
   await sendTelegramTutorMessage(
     tutorId,
     decision === "APPROVED"
-      ? "TutorConnect: Your tutor application was approved. You are now eligible for tutoring assignments."
-      : `TutorConnect: Your tutor application was rejected.${reason ? ` Reason: ${reason}` : ""}`
+      ? "አስተማሪ ለልጄ: Your tutor application was approved. You are now eligible for tutoring assignments."
+      : `አስተማሪ ለልጄ: Your tutor application was rejected.${reason ? ` Reason: ${reason}` : ""}`
   );
 
   redirect(

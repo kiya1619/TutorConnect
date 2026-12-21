@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { requireRole } from "@/lib/access";
 import { db } from "@/lib/db";
+import TutorContractsList from "@/components/TutorContractsList";
 
 export default async function TutorContractsPage() {
   const user = await requireRole("TUTOR");
@@ -8,7 +9,9 @@ export default async function TutorContractsPage() {
   const contracts = await db.contract.findMany({
     where: {
       tutorId: user.id,
-      status: "ACTIVE",
+      status: {
+        in: ["ACTIVE", "CANCELLED"],
+      },
 
       tutor: {
         status: "APPROVED",
@@ -18,8 +21,24 @@ export default async function TutorContractsPage() {
     select: {
       id: true,
       startDate: true,
+      endDate: true,
+      status: true,
       hourlyRate: true,
       commissionPercent: true,
+
+      sessions: {
+        select: {
+          id: true,
+          date: true,
+          hours: true,
+          lessonTaught: true,
+          status: true,
+          tutorAmount: true,
+        },
+        orderBy: {
+          date: "asc",
+        },
+      },
 
       request: {
         select: {
@@ -59,14 +78,9 @@ export default async function TutorContractsPage() {
         My contracts
       </h1>
 
-      {contracts.length === 0 && (
-        <section className="card text-center">
-          You don't have any active contracts yet.
-        </section>
-      )}
-
-      <div className="space-y-6">
-        {contracts.map((contract) => {
+      <TutorContractsList
+        currency={currency}
+        contracts={contracts.map((contract) => {
           const fee = contract.hourlyRate
             .mul(contract.commissionPercent)
             .div(100)
@@ -74,70 +88,39 @@ export default async function TutorContractsPage() {
 
           const earnings = contract.hourlyRate.minus(fee);
 
-          return (
-            <article key={contract.id} className="card">
-
-              <div className="flex flex-wrap items-center justify-between gap-3">
-
-                <div>
-                  <h2 className="text-xl font-bold">
-                    {contract.request.subject}
-                  </h2>
-
-                  <p className="mt-2 text-slate-500">
-                    {contract.request.child.name}
-                    {" · "}
-                    {contract.request.child.grade}
-                  </p>
-                </div>
-
-                <span className="badge bg-emerald-100 text-emerald-800">
-                  ACTIVE
-                </span>
-              </div>
-
-              <div className="mt-6 grid gap-5 rounded-xl bg-slate-50 p-5 md:grid-cols-3">
-
-                <div>
-                  <p className="text-sm text-slate-500">
-                    Teaching mode
-                  </p>
-
-                  <p className="mt-2 font-semibold">
-                    {contract.request.mode}
-                  </p>
-                </div>
-
-                <div>
-                  <p className="text-sm text-slate-500">
-                    Start date
-                  </p>
-
-                  <p className="mt-2 font-semibold">
-                    {contract.startDate.toISOString().slice(0, 10)}
-                  </p>
-                </div>
-
-                <div>
-                  <p className="text-sm text-slate-500">
-                    Estimated earnings per hour
-                  </p>
-
-                  <p className="mt-2 font-bold text-teal-700">
-                    {currency} {earnings.toFixed(2)}
-                  </p>
-                </div>
-
-              </div>
-
-              <p className="mt-5 whitespace-pre-wrap text-slate-600">
-                {contract.request.schedule}
-              </p>
-
-            </article>
-          );
+          return {
+            id: contract.id,
+            subject: contract.request.subject,
+            childName: contract.request.child.name,
+            childGrade: contract.request.child.grade,
+            mode: contract.request.mode,
+            schedule: contract.request.schedule,
+            status:
+              contract.status === "CANCELLED"
+                ? "CANCELLED"
+                : "ACTIVE",
+            startDate:
+              contract.startDate.toISOString().slice(0, 10),
+            endDate:
+              contract.endDate
+                ? contract.endDate.toISOString().slice(0, 10)
+                : null,
+            earningsPerHour: earnings.toFixed(2),
+            sessions: contract.sessions.map((session) => ({
+              id: session.id,
+              date: session.date.toISOString().slice(0, 10),
+              hours: session.hours.toFixed(2),
+              lesson: session.lessonTaught,
+              status: session.status,
+              earnings:
+                session.status === "APPROVED" &&
+                session.tutorAmount
+                  ? session.tutorAmount.toFixed(2)
+                  : null,
+            })),
+          };
         })}
-      </div>
+      />
     </div>
   );
 }

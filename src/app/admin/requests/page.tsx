@@ -30,7 +30,6 @@ export default async function AdminRequestsPage({
 
       db.tutorRequest.findMany({
         where: {
-          status: "OPEN",
           parent: {
             user: {
               status: "ACTIVE",
@@ -119,17 +118,17 @@ export default async function AdminRequestsPage({
 
       <div className="mb-7">
         <h1 className="text-3xl font-bold">
-          Open tutor requests
+          Tutor requests
         </h1>
 
         <p className="mt-2 text-slate-500">
-          {requests.length} requests awaiting assignment
+          {requests.length} total requests
         </p>
       </div>
 
       {requests.length === 0 && (
         <div className="card text-center">
-          No open tutor requests.
+          No tutor requests.
         </div>
       )}
 
@@ -141,25 +140,32 @@ export default async function AdminRequestsPage({
           return (
             <article key={request.id} className="card">
 
-              <div className="flex flex-wrap items-center justify-between gap-4">
+              <div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_auto]">
 
                 <div>
-                  <h2 className="text-2xl font-bold">
-                    {request.subject}
-                  </h2>
+                  <div className="flex flex-wrap items-center justify-between gap-4">
+                    <div>
+                      <h2 className="text-2xl font-bold">
+                        {request.subject}
+                      </h2>
 
-                  <p className="mt-1 text-slate-500">
-                    {request.child.name} · {request.child.grade}
-                  </p>
-                </div>
+                      <p className="mt-1 text-slate-500">
+                        {request.child.name} · {request.child.grade}
+                      </p>
+                    </div>
 
-                <span className="badge bg-amber-100 text-amber-800">
-                  OPEN
-                </span>
+                    <span className={`badge ${
+                      request.status === "OPEN"
+                        ? "bg-amber-100 text-amber-800"
+                        : request.status === "ASSIGNED"
+                          ? "bg-teal-100 text-teal-800"
+                          : "bg-slate-100 text-slate-700"
+                    }`}>
+                      {request.status}
+                    </span>
+                  </div>
 
-              </div>
-
-              <div className="mt-6 grid gap-5 rounded-xl bg-slate-50 p-5 md:grid-cols-3">
+                  <div className="mt-6 grid gap-5 rounded-xl bg-slate-50 p-5 md:grid-cols-3">
 
                 <div>
                   <p className="text-sm text-slate-500">
@@ -203,9 +209,9 @@ export default async function AdminRequestsPage({
                   </p>
                 </div>
 
-              </div>
+                  </div>
 
-              <div className="mt-5">
+                  <div className="mt-5">
 
                 <h3 className="font-semibold">
                   Preferred schedule
@@ -215,35 +221,43 @@ export default async function AdminRequestsPage({
                   {request.schedule}
                 </p>
 
-              </div>
-
-              <div className="mt-7 border-t border-slate-200 pt-6">
-
-                <h3 className="mb-5 text-lg font-bold">
-                  Approved tutors ({matches.length})
-                </h3>
-
-                {matches.length === 0 ? (
-                  <div className="rounded-xl bg-amber-50 p-4 text-amber-800">
-                    No approved tutors are available.
                   </div>
-                ) : (
-                  <AssignmentForm
-                    requestId={request.id}
-                    tutors={matches.map((tutor) => ({
-                      id: tutor.userId,
-                      name: tutor.user.name,
-                      area: tutor.area,
-                      subjects: tutor.subjects,
-                      hourlyRate:
-                        tutor.hourlyRate.toFixed(2),
-                    }))}
-                    commission={commission}
-                    currency={currency}
-                    today={today}
-                  />
-                )}
+                </div>
 
+                <div className="md:border-l md:border-slate-200 md:pl-6">
+
+                  <h3 className="text-lg font-bold">
+                    Tutor assignment
+                  </h3>
+
+                  {request.status !== "OPEN" ? (
+                    <p className="mt-2 text-sm text-slate-500">
+                      This request is {request.status.toLowerCase()}.
+                    </p>
+                  ) : matches.length === 0 ? (
+                    <div className="mt-3 rounded-xl bg-amber-50 p-4 text-amber-800">
+                      No approved tutors are available.
+                    </div>
+                  ) : (
+                    <div className="mt-4">
+                      <AssignmentForm
+                        requestId={request.id}
+                        tutors={matches.map((tutor) => ({
+                          id: tutor.userId,
+                          name: tutor.user.name,
+                          area: tutor.area,
+                          subjects: tutor.subjects,
+                          hourlyRate:
+                            tutor.hourlyRate.toFixed(2),
+                        }))}
+                        commission={commission}
+                        currency={currency}
+                        today={today}
+                      />
+                    </div>
+                  )}
+
+                </div>
               </div>
             </article>
           );

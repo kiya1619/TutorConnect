@@ -1,0 +1,295 @@
+"use client";
+
+import { useState } from "react";
+
+type Session = {
+  id: string;
+  date: string;
+  hours: string;
+  lesson: string;
+  status: "SUBMITTED" | "APPROVED" | "DISPUTED" | "REJECTED";
+  earnings: string | null;
+};
+
+type Contract = {
+  id: string;
+  subject: string;
+  childName: string;
+  childGrade: string;
+  mode: "HOME" | "ONLINE";
+  schedule: string;
+  status: "ACTIVE" | "CANCELLED";
+  startDate: string;
+  endDate: string | null;
+  earningsPerHour: string;
+  sessions: Session[];
+};
+
+const statusStyles = {
+  ACTIVE: "bg-emerald-100 text-emerald-800",
+  CANCELLED: "bg-slate-200 text-slate-700",
+};
+
+export default function TutorContractsList({
+  contracts,
+  currency,
+}: {
+  contracts: Contract[];
+  currency: string;
+}) {
+  const [search, setSearch] = useState("");
+  const [status, setStatus] = useState("");
+  const [selectedId, setSelectedId] = useState("");
+  const [isOpen, setIsOpen] = useState(false);
+
+  const query = search.trim().toLowerCase();
+  const filtered = contracts.filter((contract) => {
+    const matchesStatus =
+      !status || contract.status === status;
+    const matchesSearch =
+      !query ||
+      [
+        contract.subject,
+        contract.childName,
+        contract.childGrade,
+        contract.mode,
+        contract.status,
+      ].some((value) =>
+        value.toLowerCase().includes(query)
+      );
+
+    return matchesStatus && matchesSearch;
+  });
+
+  const selected = contracts.find(
+    (contract) => contract.id === selectedId
+  );
+
+  function openDetails(id: string) {
+    setSelectedId(id);
+    setIsOpen(true);
+  }
+
+  return (
+    <div className="space-y-5">
+      <div className="card grid gap-4 md:grid-cols-[1fr_220px]">
+        <label>
+          Search contracts
+          <input
+            type="search"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="Subject, child, grade, mode or status"
+          />
+        </label>
+
+        <label>
+          Filter by status
+          <select
+            value={status}
+            onChange={(event) => setStatus(event.target.value)}
+          >
+            <option value="">All contracts</option>
+            <option value="ACTIVE">Active</option>
+            <option value="CANCELLED">Terminated</option>
+          </select>
+        </label>
+      </div>
+
+      {filtered.length === 0 ? (
+        <div className="card text-center text-slate-500">
+          No contracts match your search.
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {filtered.map((contract) => (
+            <article
+              key={contract.id}
+              className="card flex flex-wrap items-center justify-between gap-4"
+            >
+              <div>
+                <h2 className="text-xl font-bold">
+                  {contract.subject}
+                </h2>
+
+                <p className="mt-1 text-slate-500">
+                  {contract.childName} · {contract.childGrade}
+                </p>
+
+                <p className="mt-2 text-sm text-slate-500">
+                  {contract.mode} · Started {contract.startDate}
+                </p>
+              </div>
+
+              <div className="flex items-center gap-3">
+                <span className={`badge ${statusStyles[contract.status]}`}>
+                  {contract.status === "ACTIVE"
+                    ? "ACTIVE"
+                    : "TERMINATED"}
+                </span>
+
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  onClick={() => openDetails(contract.id)}
+                >
+                  View details
+                </button>
+              </div>
+            </article>
+          ))}
+        </div>
+      )}
+
+      {isOpen && selected && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4"
+          role="presentation"
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby={`contract-detail-${selected.id}`}
+            className="max-h-[90vh] w-full max-w-4xl overflow-y-auto rounded-2xl bg-white p-6 shadow-xl"
+          >
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-wide text-teal-700">
+                  Contract details
+                </p>
+
+                <h2
+                  id={`contract-detail-${selected.id}`}
+                  className="mt-2 text-2xl font-bold"
+                >
+                  {selected.subject}
+                </h2>
+
+                <p className="mt-1 text-slate-500">
+                  {selected.childName} · {selected.childGrade}
+                </p>
+              </div>
+
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() => setIsOpen(false)}
+              >
+                Close
+              </button>
+            </div>
+
+            <div className="mt-6 flex flex-wrap items-center gap-3">
+              <span className={`badge ${statusStyles[selected.status]}`}>
+                {selected.status === "ACTIVE"
+                  ? "ACTIVE"
+                  : "TERMINATED"}
+              </span>
+
+              <span className="badge bg-teal-50 text-teal-800">
+                {currency} {selected.earningsPerHour} / hour
+              </span>
+            </div>
+
+            <div className="mt-6 grid gap-5 rounded-xl bg-slate-50 p-5 sm:grid-cols-2 lg:grid-cols-3">
+              <div>
+                <p className="text-xs text-slate-500">Teaching mode</p>
+                <p className="mt-2 font-semibold">{selected.mode}</p>
+              </div>
+
+              <div>
+                <p className="text-xs text-slate-500">Start date</p>
+                <p className="mt-2 font-semibold">{selected.startDate}</p>
+              </div>
+
+              <div>
+                <p className="text-xs text-slate-500">
+                  {selected.status === "ACTIVE"
+                    ? "Contract status"
+                    : "Termination date"}
+                </p>
+                <p className="mt-2 font-semibold">
+                  {selected.status === "ACTIVE"
+                    ? "Active"
+                    : selected.endDate || "Not recorded"}
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-6">
+              <h3 className="font-semibold">Schedule</h3>
+              <p className="mt-2 whitespace-pre-wrap text-slate-600">
+                {selected.schedule}
+              </p>
+            </div>
+
+            {selected.status === "CANCELLED" && (
+              <section className="mt-7 border-t border-slate-200 pt-6">
+                <h3 className="text-lg font-bold">Contract history</h3>
+
+                {selected.sessions.length === 0 ? (
+                  <p className="mt-4 text-sm text-slate-500">
+                    No session logs were recorded for this contract.
+                  </p>
+                ) : (
+                  <>
+                    <div className="mt-4 max-h-72 overflow-auto rounded-xl border border-slate-200">
+                      <table className="w-full text-left text-sm">
+                        <thead className="sticky top-0 bg-slate-100 text-xs uppercase tracking-wide text-slate-500">
+                          <tr>
+                            <th className="px-4 py-3">Date</th>
+                            <th className="px-4 py-3">Hours</th>
+                            <th className="px-4 py-3">Status</th>
+                            <th className="px-4 py-3">Earnings</th>
+                          </tr>
+                        </thead>
+
+                        <tbody className="divide-y divide-slate-100">
+                          {selected.sessions.map((session) => (
+                            <tr key={session.id}>
+                              <td className="whitespace-nowrap px-4 py-3">
+                                {session.date}
+                              </td>
+                              <td className="px-4 py-3">
+                                {session.hours}
+                              </td>
+                              <td className="px-4 py-3">
+                                {session.status}
+                              </td>
+                              <td className="whitespace-nowrap px-4 py-3 font-semibold text-teal-700">
+                                {session.earnings
+                                  ? `${currency} ${session.earnings}`
+                                  : "—"}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+
+                    <div className="mt-5 space-y-3">
+                      {selected.sessions.map((session) => (
+                        <div
+                          key={session.id}
+                          className="rounded-xl bg-slate-50 p-4"
+                        >
+                          <p className="text-sm font-semibold">
+                            {session.date} · {session.hours} hours
+                          </p>
+
+                          <p className="mt-2 whitespace-pre-wrap text-sm text-slate-600">
+                            {session.lesson}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                  </>
+                )}
+              </section>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

@@ -82,9 +82,7 @@ export default async function TutorRegistration({
                 name="password"
                 type="password"
                 autoComplete="new-password"
-                minLength={10}
-                maxLength={72}
-                placeholder="At least 10 characters"
+                placeholder="Choose a password"
                 required
               />
             </label>
@@ -95,8 +93,6 @@ export default async function TutorRegistration({
                 name="confirmPassword"
                 type="password"
                 autoComplete="new-password"
-                minLength={10}
-                maxLength={72}
                 required
               />
             </label>

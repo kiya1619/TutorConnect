@@ -248,7 +248,7 @@ export async function dispatchTelegramReports() {
 
     const periodLabel = `${start.toISOString().slice(0, 10)} to ${end.toISOString().slice(0, 10)}`;
     const lines = [
-      `TutorConnect ${settings.defaultReportFrequency.toLowerCase()} detailed report`,
+      `አስተማሪ ለልጄ ${settings.defaultReportFrequency.toLowerCase()} detailed report`,
       `Parent: ${parent.user.name}`,
       `Period: ${periodLabel}`,
       ``,

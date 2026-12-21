@@ -3,10 +3,11 @@ import Credentials from "next-auth/providers/credentials";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
 import { db } from "@/lib/db";
+import { normalizePassword } from "@/lib/password";
 
 const loginSchema = z.object({
   email: z.string().trim().email().max(254),
-  password: z.string().min(1).max(72),
+  password: z.string().min(1),
 });
 
 export const {
@@ -40,15 +41,6 @@ export const {
           return null;
         }
 
-        if (
-          Buffer.byteLength(
-            parsed.data.password,
-            "utf8"
-          ) > 72
-        ) {
-          return null;
-        }
-
         const user = await db.user.findUnique({
           where: {
             email: parsed.data.email.toLowerCase(),
@@ -60,7 +52,7 @@ export const {
         }
 
         const valid = await bcrypt.compare(
-          parsed.data.password,
+          normalizePassword(parsed.data.password),
           user.passwordHash
         );
 

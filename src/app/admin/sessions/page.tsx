@@ -3,7 +3,7 @@ import { requireRole } from "@/lib/access";
 import { db } from "@/lib/db";
 import type { SessionStatus } from "@prisma/client";
 
-import SessionBadge from "@/components/SessionBadge";
+import AdminSessionsTable from "@/components/AdminSessionsTable";
 import SessionReviewForm from "@/components/SessionReviewForm";
 
 import {
@@ -273,9 +273,9 @@ export default async function AdminSessionsPage({
         </section>
       )}
 
-      <div className="space-y-7">
-
-        {logs.map((log) => {
+      {logs.length > 0 && (
+        <AdminSessionsTable
+          sessions={logs.map((log) => {
           const contract = log.contract;
 
           const preview =
@@ -316,227 +316,62 @@ export default async function AdminSessionsPage({
             ? formatSessionDate(contract.endDate)
             : today;
 
-          return (
-            <article key={log.id} className="card">
-
-              <div className="flex flex-wrap items-start justify-between gap-5">
-
-                <div>
-
-                  <h2 className="text-2xl font-bold">
-                    {contract.request.subject}
-                  </h2>
-
-                  <p className="mt-2 text-slate-500">
-                    {contract.request.child.name}
-                    {" · "}
-                    {contract.request.child.grade}
-                  </p>
-
-                </div>
-
-                <SessionBadge status={log.status} />
-
-              </div>
-
-              <div className="mt-6 grid gap-5 rounded-xl bg-slate-50 p-5 sm:grid-cols-2 lg:grid-cols-4">
-
-                <div>
-                  <p className="text-sm text-slate-500">
-                    Tutor
-                  </p>
-
-                  <p className="mt-2 font-semibold">
-                    {contract.tutor.user.name}
-                  </p>
-
-                  <p className="mt-1 text-sm">
-                    {contract.tutor.user.phone}
-                  </p>
-                </div>
-
-                <div>
-                  <p className="text-sm text-slate-500">
-                    Parent
-                  </p>
-
-                  <p className="mt-2 font-semibold">
-                    {contract.parent.user.name}
-                  </p>
-
-                  <a
-                    href={`tel:${contract.parent.user.phone}`}
-                    className="mt-1 block font-semibold text-teal-700"
-                  >
-                    {contract.parent.user.phone}
-                  </a>
-                </div>
-
-                <div>
-                  <p className="text-sm text-slate-500">
-                    Teaching date
-                  </p>
-
-                  <p className="mt-2 font-semibold">
-                    {formatSessionDate(log.date)}
-                  </p>
-
-                  <p className="mt-1 text-sm">
-                    {contract.request.mode}
-                  </p>
-                </div>
-
-                <div>
-                  <p className="text-sm text-slate-500">
-                    Hours taught
-                  </p>
-
-                  <p className="mt-2 text-2xl font-bold">
-                    {log.hours.toFixed(2)}
-                  </p>
-                </div>
-
-              </div>
-
-              <div className="mt-6">
-
-                <h3 className="font-semibold">
-                  Preferred schedule
-                </h3>
-
-                <p className="mt-2 whitespace-pre-wrap text-sm text-slate-500">
-                  {contract.request.schedule}
-                </p>
-
-              </div>
-
-              <div className="mt-6">
-
-                <h3 className="font-semibold">
-                  Lesson taught
-                </h3>
-
-                <p className="mt-2 whitespace-pre-wrap leading-7 text-slate-600">
-                  {log.lessonTaught}
-                </p>
-
-              </div>
-
-              {log.extraNotes && (
-                <div className="mt-5">
-
-                  <h3 className="font-semibold">
-                    Tutor notes
-                  </h3>
-
-                  <p className="mt-2 whitespace-pre-wrap text-slate-600">
-                    {log.extraNotes}
-                  </p>
-
-                </div>
-              )}
-
-              {log.approvalNote && (
-                <div className="mt-5 rounded-xl bg-blue-50 p-4 text-blue-900">
-
-                  <p className="font-semibold">
-                    Review note
-                  </p>
-
-                  <p className="mt-2 whitespace-pre-wrap">
-                    {log.approvalNote}
-                  </p>
-
-                </div>
-              )}
-
-              {(
-                log.status === "APPROVED" ||
-                log.status === "SUBMITTED"
-              ) && (
-                <section className="mt-6 rounded-xl border border-teal-100 bg-teal-50 p-5">
-
-                  <h3 className="font-bold text-teal-900">
-                    {log.status === "APPROVED"
-                      ? "Recorded financial amounts"
-                      : "Financial preview on approval"}
-                  </h3>
-
-                  <p className="mt-2 text-sm text-teal-800">
-                    Hourly rate: {currency}{" "}
-                    {rate?.toFixed(2)}
-                    {" · "}
-                    Commission: {commission?.toFixed(2)}%
-                  </p>
-
-                  <div className="mt-5 grid gap-5 md:grid-cols-3">
-
-                    <div>
-                      <p className="text-sm text-teal-800">
-                        Parent charge
-                      </p>
-
-                      <p className="mt-2 text-lg font-bold">
-                        {currency} {billed?.toFixed(2)}
-                      </p>
-                    </div>
-
-                    <div>
-                      <p className="text-sm text-teal-800">
-                        Tutor earnings
-                      </p>
-
-                      <p className="mt-2 text-lg font-bold">
-                        {currency} {tutorAmount?.toFixed(2)}
-                      </p>
-                    </div>
-
-                    <div>
-                      <p className="text-sm text-teal-800">
-                        Admin commission
-                      </p>
-
-                      <p className="mt-2 text-lg font-bold">
-                        {currency} {adminAmount?.toFixed(2)}
-                      </p>
-                    </div>
-
-                  </div>
-
-                </section>
-              )}
-
-              {(
-                log.status === "SUBMITTED" ||
-                log.status === "DISPUTED"
-              ) && (
-                <SessionReviewForm
-                  logId={log.id}
-                  status={log.status}
-                  date={formatSessionDate(log.date)}
-                  hours={log.hours.toFixed(2)}
-                  lesson={log.lessonTaught}
-                  minimumDate={
-                    formatSessionDate(contract.startDate)
-                  }
-                  maximumDate={
-                    end < today ? end : today
-                  }
-                />
-              )}
-
-              {log.approvedAt && (
-                <p className="mt-5 text-xs text-slate-500">
-                  Approved on{" "}
-                  {log.approvedAt.toISOString().slice(0, 10)}
-                </p>
-              )}
-
-            </article>
-          );
-        })}
-
-      </div>
+          return {
+            id: log.id,
+            subject: contract.request.subject,
+            childName: contract.request.child.name,
+            childGrade: contract.request.child.grade,
+            tutorName: contract.tutor.user.name,
+            tutorPhone: contract.tutor.user.phone,
+            parentName: contract.parent.user.name,
+            parentPhone: contract.parent.user.phone,
+            date: formatSessionDate(log.date),
+            hours: log.hours.toFixed(2),
+            mode: contract.request.mode,
+            status: log.status,
+            schedule: contract.request.schedule,
+            lesson: log.lessonTaught,
+            extraNotes: log.extraNotes,
+            approvalNote: log.approvalNote,
+            currency,
+            financialTitle:
+              log.status === "APPROVED"
+                ? "Recorded financial amounts"
+                : log.status === "SUBMITTED"
+                  ? "Financial preview on approval"
+                  : undefined,
+            rate: rate?.toFixed(2),
+            commission: commission?.toFixed(2),
+            billed: billed?.toFixed(2),
+            tutorAmount: tutorAmount?.toFixed(2),
+            adminAmount: adminAmount?.toFixed(2),
+            approvedAt:
+              log.approvedAt
+                ? log.approvedAt.toISOString().slice(0, 10)
+                : undefined,
+            review:
+              log.status === "SUBMITTED" ||
+              log.status === "DISPUTED"
+                ? (
+                    <SessionReviewForm
+                      logId={log.id}
+                      status={log.status}
+                      date={formatSessionDate(log.date)}
+                      hours={log.hours.toFixed(2)}
+                      lesson={log.lessonTaught}
+                      minimumDate={
+                        formatSessionDate(contract.startDate)
+                      }
+                      maximumDate={
+                        end < today ? end : today
+                      }
+                    />
+                  )
+                : null,
+          };
+          })}
+        />
+      )}
     </div>
   );
 }

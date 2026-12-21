@@ -16,6 +16,7 @@ import {
   DocumentValidationError,
   type StoredDocument,
 } from "@/lib/storage";
+import { normalizePassword } from "@/lib/password";
 
 const currentYear = new Date().getFullYear();
 
@@ -39,9 +40,7 @@ const registrationSchema = z.object({
     }
   ),
 
-  password: z.string().min(10).max(72).refine(
-    (value) => Buffer.byteLength(value, "utf8") <= 72
-  ),
+  password: z.string().min(1),
 
   bio: z.string().trim().min(20).max(2500),
 
@@ -185,7 +184,7 @@ export async function registerTutor(form: FormData) {
     }
 
     const passwordHash = await bcrypt.hash(
-      data.password,
+      normalizePassword(data.password),
       12
     );
 

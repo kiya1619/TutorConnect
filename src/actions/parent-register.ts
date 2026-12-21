@@ -6,17 +6,6 @@ import { z } from "zod";
 import { Prisma } from "@prisma/client";
 import { redirect } from "next/navigation";
 
-const coordinate = (maximum: number) =>
-  z.string().trim().refine((value) => {
-    if (value === "") return true;
-
-    if (!/^-?\d{1,3}(\.\d{1,6})?$/.test(value)) {
-      return false;
-    }
-
-    return Math.abs(Number(value)) <= maximum;
-  });
-
 const schema = z.object({
   name: z.string().trim().min(2).max(100),
 
@@ -29,7 +18,7 @@ const schema = z.object({
       return digits.length >= 7 && digits.length <= 15;
     }),
 
-  password: z.string().min(10).max(72)
+  password: z.string().min(3).max(72)
     .refine((value) =>
       Buffer.byteLength(value, "utf8") <= 72
     ),
@@ -38,9 +27,6 @@ const schema = z.object({
 
   city: z.string().trim().min(2).max(100),
 
-  latitude: coordinate(90),
-
-  longitude: coordinate(180),
 });
 
 function registrationError(message: string): never {
@@ -58,8 +44,6 @@ export async function registerParent(form: FormData) {
     password: form.get("password"),
     address: form.get("address"),
     city: form.get("city"),
-    latitude: form.get("latitude") || "",
-    longitude: form.get("longitude") || "",
   });
 
   if (!result.success) {
@@ -74,12 +58,6 @@ export async function registerParent(form: FormData) {
 
   if (data.password !== form.get("confirmPassword")) {
     registrationError("Passwords do not match.");
-  }
-
-  if (Boolean(data.latitude) !== Boolean(data.longitude)) {
-    registrationError(
-      "Provide both coordinates or leave both empty."
-    );
   }
 
   const email = data.email.toLowerCase();
@@ -113,14 +91,6 @@ export async function registerParent(form: FormData) {
           create: {
             address: data.address,
             city: data.city,
-
-            latitude: data.latitude
-              ? new Prisma.Decimal(data.latitude)
-              : null,
-
-            longitude: data.longitude
-              ? new Prisma.Decimal(data.longitude)
-              : null,
           },
         },
       },

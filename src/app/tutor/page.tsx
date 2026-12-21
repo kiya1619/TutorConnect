@@ -3,9 +3,18 @@ import { db } from "@/lib/db";
 import { notFound } from "next/navigation";
 import StatusBadge from "@/components/StatusBadge";
 import TutorStatusToast from "@/components/TutorStatusToast";
+import TutorProfilePictureUpload from "@/components/TutorProfilePictureUpload";
 
-export default async function TutorDashboard() {
+export default async function TutorDashboard({
+  searchParams,
+}: {
+  searchParams: Promise<{
+    success?: string;
+    error?: string;
+  }>;
+}) {
   const user = await requireRole("TUTOR");
+  const params = await searchParams;
 
   const tutor = await db.tutor.findUnique({
     where: {
@@ -46,6 +55,31 @@ export default async function TutorDashboard() {
         reason={tutor.rejectReason}
         statusKey={`${tutor.userId}:${tutor.status}:${tutor.updatedAt.toISOString()}`}
       />
+
+      {params.success === "picture" && (
+        <div className="alert-success mb-6">
+          Profile picture uploaded successfully.
+        </div>
+      )}
+
+      {params.error === "picture" && (
+        <div className="alert-error mb-6">
+          Upload a valid JPG or PNG profile picture.
+        </div>
+      )}
+
+      <section className="card mb-6">
+        <h2 className="text-xl font-bold">Profile picture</h2>
+
+        <p className="mt-2 text-sm text-slate-500">
+          Upload a clear JPG or PNG image. It will appear on the public tutor list.
+        </p>
+
+        <TutorProfilePictureUpload
+          currentPicture={tutor.profilePicture}
+          name={user.name}
+        />
+      </section>
 
       <section className="mb-6 grid gap-5 md:grid-cols-3">
 

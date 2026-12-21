@@ -19,7 +19,11 @@ export interface StoredDocument {
 }
 
 export interface DocumentStorage {
-  save(file: File, pdfOnly?: boolean): Promise<StoredDocument>;
+  save(
+    file: File,
+    pdfOnly?: boolean,
+    imageOnly?: boolean
+  ): Promise<StoredDocument>;
   read(key: string): Promise<Buffer>;
   remove(key: string): Promise<void>;
 }
@@ -41,7 +45,8 @@ class LocalDocumentStorage implements DocumentStorage {
 
   async save(
     file: File,
-    pdfOnly = false
+    pdfOnly = false,
+    imageOnly = false
   ): Promise<StoredDocument> {
     if (
       !file ||
@@ -64,6 +69,12 @@ class LocalDocumentStorage implements DocumentStorage {
       bytes.subarray(0, 5).toString("ascii") === "%PDF-";
 
     if (pdfSignature) {
+      if (imageOnly) {
+        throw new DocumentValidationError(
+          "Only JPG or PNG profile pictures are accepted."
+        );
+      }
+
       try {
         const pdf = await PDFDocument.load(bytes, {
           ignoreEncryption: false,
@@ -86,6 +97,12 @@ class LocalDocumentStorage implements DocumentStorage {
       if (pdfOnly) {
         throw new DocumentValidationError(
           "Your CV must be a PDF file."
+        );
+      }
+
+      if (imageOnly && !["image/jpeg", "image/png"].includes(file.type)) {
+        throw new DocumentValidationError(
+          "Only JPG or PNG profile pictures are accepted."
         );
       }
 

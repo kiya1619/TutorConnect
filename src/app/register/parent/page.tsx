@@ -85,9 +85,9 @@ export default async function ParentRegistration({
               <input
                 type="password"
                 name="password"
-                minLength={10}
+                minLength={3}
                 maxLength={72}
-                placeholder="Minimum 10 characters"
+                placeholder="Minimum 3 characters"
                 autoComplete="new-password"
                 required
               />
@@ -98,7 +98,7 @@ export default async function ParentRegistration({
               <input
                 type="password"
                 name="confirmPassword"
-                minLength={10}
+                minLength={3}
                 maxLength={72}
                 autoComplete="new-password"
                 required
@@ -135,29 +135,6 @@ export default async function ParentRegistration({
               />
             </label>
 
-            <div className="grid gap-5 md:grid-cols-2">
-              <label>
-                Latitude (optional)
-                <input
-                  name="latitude"
-                  type="number"
-                  min="-90"
-                  max="90"
-                  step="0.000001"
-                />
-              </label>
-
-              <label>
-                Longitude (optional)
-                <input
-                  name="longitude"
-                  type="number"
-                  min="-180"
-                  max="180"
-                  step="0.000001"
-                />
-              </label>
-            </div>
           </div>
         </section>
 

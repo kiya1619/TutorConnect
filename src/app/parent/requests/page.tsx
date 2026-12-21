@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { requireRole } from "@/lib/access";
 import { db } from "@/lib/db";
-import ParentNavigation from "@/components/ParentNavigation";
 
 export default async function RequestsPage({
   searchParams,
@@ -49,8 +48,6 @@ export default async function RequestsPage({
       <h1 className="mb-6 text-3xl font-bold">
         My tutor requests
       </h1>
-
-      <ParentNavigation />
 
       {requests.length === 0 && (
         <div className="card text-center">

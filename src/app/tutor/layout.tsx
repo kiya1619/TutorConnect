@@ -1,5 +1,4 @@
 import { requireRole } from "@/lib/access";
-import TutorNavigation from "@/components/TutorNavigation";
 
 export default async function TutorLayout({
   children,
@@ -8,13 +7,5 @@ export default async function TutorLayout({
 }) {
   await requireRole("TUTOR");
 
-  return (
-    <>
-      <div className="mx-auto max-w-6xl px-5 pt-8">
-        <TutorNavigation />
-      </div>
-
-      {children}
-    </>
-  );
+  return children;
 }

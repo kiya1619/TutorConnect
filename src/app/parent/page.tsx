@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { requireRole } from "@/lib/access";
 import { db } from "@/lib/db";
-import ParentNavigation from "@/components/ParentNavigation";
 
 export default async function ParentDashboard() {
   const user = await requireRole("PARENT");
@@ -76,8 +75,6 @@ export default async function ParentDashboard() {
           Manage your children's tutoring from one place.
         </p>
       </div>
-
-      <ParentNavigation />
 
       <div className="mb-7 grid gap-5 md:grid-cols-3">
 
