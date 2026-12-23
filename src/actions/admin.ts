@@ -89,3 +89,43 @@ export async function reviewTutor(form: FormData) {
     `/admin?status=${decision}&tutorId=${tutorId}&success=1`
   );
 }
+
+export async function setTutorAccountStatus(form: FormData) {
+  const admin = await requireRole("ADMIN");
+  const parsed = z.object({
+    tutorId: z.string().cuid(),
+    status: z.enum(["ACTIVE", "SUSPENDED"]),
+  }).safeParse({
+    tutorId: form.get("tutorId"),
+    status: form.get("status"),
+  });
+
+  if (!parsed.success) {
+    redirect("/admin/tutors?error=invalid");
+  }
+
+  const updated = await db.$transaction(async (tx) => {
+    const result = await tx.user.updateMany({
+      where: { id: parsed.data.tutorId, role: "TUTOR" },
+      data: { status: parsed.data.status },
+    });
+    if (result.count !== 1) return false;
+
+    await tx.auditLog.create({
+      data: {
+        actorId: admin.id,
+        action: `TUTOR_ACCOUNT_${parsed.data.status}`,
+        entityType: "TUTOR",
+        entityId: parsed.data.tutorId,
+      },
+    });
+    return true;
+  });
+
+  if (!updated) redirect("/admin/tutors?error=not-found");
+
+  revalidatePath("/admin/tutors");
+  revalidatePath("/admin");
+  revalidatePath("/");
+  redirect(`/admin/tutors?success=account${parsed.data.status === "SUSPENDED" ? "Disabled" : "Enabled"}`);
+}

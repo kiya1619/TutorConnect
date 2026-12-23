@@ -17,6 +17,7 @@ import {
   type StoredDocument,
 } from "@/lib/storage";
 import { normalizePassword } from "@/lib/password";
+import { TUTOR_SUBJECTS } from "@/lib/subjects";
 
 const currentYear = new Date().getFullYear();
 
@@ -46,9 +47,7 @@ const registrationSchema = z.object({
 
   area: z.string().trim().min(2).max(150),
 
-  subjects: z.array(
-    z.string().trim().min(2).max(80)
-  ).min(1).max(20),
+  subjects: z.array(z.enum(TUTOR_SUBJECTS)).min(1).max(TUTOR_SUBJECTS.length),
 
   hourlyRate: z.string().trim().regex(
     /^(0|[1-9]\d{0,8})(\.\d{1,2})?$/
@@ -91,12 +90,21 @@ export async function registerTutor(form: FormData) {
     }
   }
 
+  const subjectAliases: Record<string, typeof TUTOR_SUBJECTS[number]> = {
+    mathematics: "Math",
+  };
+  const allowedSubjects = new Map(
+    TUTOR_SUBJECTS.map((subject) => [subject.toLowerCase(), subject]),
+  );
   const subjects = [
     ...new Set(
-      String(form.get("subjects") || "")
-        .split(",")
+      form.getAll("subjects")
+        .filter((item): item is string => typeof item === "string")
+        .flatMap((item) => item.split(","))
         .map((item) => item.trim())
         .filter(Boolean)
+        .map((item) => allowedSubjects.get(item.toLowerCase()) || subjectAliases[item.toLowerCase()])
+        .filter((item): item is typeof TUTOR_SUBJECTS[number] => Boolean(item)),
     ),
   ];
 

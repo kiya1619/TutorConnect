@@ -12,6 +12,21 @@ body {
   color: var(--text);
   font-family: Arial, Helvetica, sans-serif;
   min-height: 100vh;
+  overflow-x: hidden;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+.app-content {
+  min-width: 0;
+}
+
+.app-content main {
+  min-width: 0;
 }
 
 button,
@@ -141,6 +156,37 @@ label {
   );
 }
 
+@keyframes contact-profile-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-8px);
+  }
+}
+
+@keyframes contact-profile-ring {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.contact-profile-float {
+  animation: contact-profile-float 5s ease-in-out infinite;
+}
+
+.contact-profile-ring {
+  animation: contact-profile-ring 24s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .contact-profile-float,
+  .contact-profile-ring {
+    animation: none;
+  }
+}
+
 .notification-menu summary::-webkit-details-marker {
   display: none;
 }
@@ -150,14 +196,43 @@ label {
 }
 
 @media (max-width: 640px) {
+  body {
+    font-size: 15px;
+  }
+
+  .app-sidebar {
+    position: relative;
+    z-index: 30;
+  }
+
+  .app-content footer {
+    margin-top: 2.5rem;
+    padding-inline: 1rem;
+  }
+
   .card {
-    padding: 18px;
+    padding: 16px;
     border-radius: 14px;
+  }
+
+  input,
+  select,
+  textarea {
+    max-width: 100%;
+    font-size: 16px;
+  }
+
+  .app-content table {
+    font-size: 13px;
   }
 }
 
 @media (min-width: 1024px) {
   body:has(.app-sidebar) .app-content {
     margin-left: 18rem;
+  }
+
+  body:has(.app-sidebar-collapsed) .app-content {
+    margin-left: 5rem;
   }
 }

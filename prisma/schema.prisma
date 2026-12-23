@@ -85,6 +85,9 @@ model User {
   parent    Parent?
   auditLogs AuditLog[]
   notifications Notification[]
+  conversationsAsFirst Conversation[] @relation("ConversationFirst")
+  conversationsAsSecond Conversation[] @relation("ConversationSecond")
+  sentMessages Message[]
 
   @@map("users")
 }
@@ -105,6 +108,39 @@ model Notification {
   @@index([userId, createdAt])
   @@index([userId, readAt])
   @@map("notifications")
+}
+
+model Conversation {
+  id           String   @id @default(cuid())
+  pairKey      String   @unique
+  firstUserId  String
+  secondUserId String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  firstUser  User      @relation("ConversationFirst", fields: [firstUserId], references: [id], onDelete: Cascade)
+  secondUser User      @relation("ConversationSecond", fields: [secondUserId], references: [id], onDelete: Cascade)
+  messages   Message[]
+
+  @@index([firstUserId, updatedAt])
+  @@index([secondUserId, updatedAt])
+  @@map("conversations")
+}
+
+model Message {
+  id             String   @id @default(cuid())
+  conversationId String
+  senderId       String
+  body           String   @db.VarChar(4000)
+  createdAt      DateTime @default(now())
+  readAt         DateTime?
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sender       User         @relation(fields: [senderId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId, createdAt])
+  @@index([conversationId, readAt])
+  @@map("messages")
 }
 
 model Parent {

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
 
 const successMessages: Record<string, string> = {
   "1": "Operation completed successfully.",
@@ -11,6 +12,7 @@ const successMessages: Record<string, string> = {
   parent: "Parent Telegram chat saved successfully.",
   settings: "Report settings saved successfully.",
   "start-date": "Contract start date updated successfully.",
+  terminated: "Contract terminated. The parent can now rate the tutor.",
   assigned: "Tutor assigned and contract created successfully.",
   "payout-created": "Tutor payout created successfully.",
   "payout-paid": "Payout marked as paid.",
@@ -21,6 +23,9 @@ const successMessages: Record<string, string> = {
   sessionDisputed: "A submitted session was disputed and needs correction.",
   sessionRejected: "A submitted session was rejected.",
   contractAssigned: "A new tutoring contract was assigned to you.",
+  picture: "Your profile photo has been updated.",
+  accountDisabled: "Tutor account disabled. Their history has been preserved.",
+  accountEnabled: "Tutor account enabled. They can sign in again.",
 };
 
 const errorMessages: Record<string, string> = {
@@ -41,36 +46,32 @@ const errorMessages: Record<string, string> = {
 };
 
 export default function SystemToast() {
+  const searchParams = useSearchParams();
+  const search = searchParams.toString();
   const [message, setMessage] = useState<{
     type: "success" | "error";
     text: string;
   } | null>(null);
 
   useEffect(() => {
-    const readMessage = () => {
-      const params = new URLSearchParams(window.location.search);
-      const success = params.get("success");
-      const error = params.get("error");
+    const params = new URLSearchParams(search);
+    const success = params.get("success");
+    const error = params.get("error");
 
-      if (error) {
-        setMessage({
-          type: "error",
-          text: errorMessages[error] || "The action could not be completed.",
-        });
-      } else if (success) {
-        setMessage({
-          type: "success",
-          text: successMessages[success] || "Operation completed successfully.",
-        });
-      } else {
-        setMessage(null);
-      }
-    };
-
-    readMessage();
-    window.addEventListener("popstate", readMessage);
-    return () => window.removeEventListener("popstate", readMessage);
-  }, []);
+    if (error) {
+      setMessage({
+        type: "error",
+        text: errorMessages[error] || "The action could not be completed.",
+      });
+    } else if (success) {
+      setMessage({
+        type: "success",
+        text: successMessages[success] || "Operation completed successfully.",
+      });
+    } else {
+      setMessage(null);
+    }
+  }, [search]);
 
   function closeToast() {
     const url = new URL(window.location.href);

@@ -22,9 +22,6 @@ export default async function AssignedTutorsPage({
 
       request: {
         parentId: user.id,
-        status: {
-          in: ["ASSIGNED", "CLOSED"],
-        },
         child: {
           parentId: user.id,
         },

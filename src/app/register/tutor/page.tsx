@@ -1,6 +1,7 @@
 import { registerTutor } from "@/actions/register";
 import EducationFields from "@/components/EducationFields";
 import SubmitButton from "@/components/SubmitButton";
+import SubjectDropdown from "@/components/SubjectDropdown";
 
 export default async function TutorRegistration({
   searchParams,
@@ -118,19 +119,13 @@ export default async function TutorRegistration({
               />
             </label>
 
-            <label>
-              Subjects
-              <input
-                name="subjects"
-                placeholder="Mathematics, Physics, English"
-                maxLength={1600}
-                required
-              />
-
+            <div>
+              <p className="text-sm font-semibold text-slate-700">Subjects you teach</p>
+              <SubjectDropdown />
               <span className="mt-2 block text-xs font-normal text-slate-500">
-                Separate subjects with commas.
+                Select all subjects you teach.
               </span>
-            </label>
+            </div>
 
             <div className="grid gap-5 md:grid-cols-2">
               <label>

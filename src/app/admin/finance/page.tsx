@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { requireRole } from "@/lib/access";
 import { db } from "@/lib/db";
-import { createPayout, markPayoutPaid, recordParentPayment } from "@/actions/finance";
+import { markPayoutPaid, recordParentPayment } from "@/actions/finance";
+import PayoutPreviewForm from "@/components/PayoutPreviewForm";
 
 export default async function AdminFinancePage({
   searchParams,
@@ -28,7 +29,19 @@ export default async function AdminFinancePage({
       orderBy: { user: { name: "asc" } },
     }),
     db.payout.findMany({
-      include: { tutor: { include: { user: { select: { name: true } } } } },
+      include: {
+        tutor: { include: { user: { select: { name: true } } } },
+        sessions: {
+          orderBy: { date: "desc" },
+          select: {
+            id: true,
+            date: true,
+            hours: true,
+            tutorAmount: true,
+            contract: { select: { request: { select: { subject: true, child: { select: { name: true } } } } } },
+          },
+        },
+      },
       orderBy: { createdAt: "desc" },
       take: 50,
     }),
@@ -100,7 +113,7 @@ export default async function AdminFinancePage({
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4">
           <section className="card max-h-[90vh] w-full max-w-lg overflow-y-auto">
             <div className="flex items-center justify-between"><h2 className="text-xl font-bold">Create tutor payout</h2><Link href="/admin/finance" aria-label="Close" className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-xl">×</Link></div>
-            <form action={createPayout} className="mt-5 space-y-4"><label>Tutor<select name="tutorId" required><option value="" disabled>Select tutor</option>{tutors.map((tutor) => <option key={tutor.userId} value={tutor.userId}>{tutor.user.name}</option>)}</select></label><div className="grid gap-4 sm:grid-cols-2"><label>From date<input name="fromDate" type="date" required /></label><label>To date<input name="toDate" type="date" required /></label></div><button className="btn" type="submit">Calculate & create payout</button></form>
+            <PayoutPreviewForm tutors={tutors.map((tutor) => ({ id: tutor.userId, name: tutor.user.name }))} currency={currency} />
           </section>
         </div>
       )}
@@ -119,6 +132,10 @@ export default async function AdminFinancePage({
           <section className="card max-h-[90vh] w-full max-w-lg overflow-y-auto">
             <div className="flex items-center justify-between"><div><h2 className="text-xl font-bold">Payout details</h2><p className="mt-1 text-sm text-slate-500">{selectedPayout.tutor.user.name}</p></div><Link href="/admin/finance" aria-label="Close" className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-xl">×</Link></div>
             <dl className="mt-5 grid grid-cols-2 gap-4 rounded-xl bg-slate-50 p-4"><div><dt className="text-xs text-slate-500">Period</dt><dd className="mt-1 font-semibold">{selectedPayout.fromDate.toISOString().slice(0, 10)} – {selectedPayout.toDate.toISOString().slice(0, 10)}</dd></div><div><dt className="text-xs text-slate-500">Hours</dt><dd className="mt-1 font-semibold">{selectedPayout.totalHours.toFixed(2)}</dd></div><div><dt className="text-xs text-slate-500">Tutor amount</dt><dd className="mt-1 font-bold text-teal-700">{currency} {selectedPayout.tutorAmount.toFixed(2)}</dd></div><div><dt className="text-xs text-slate-500">Status</dt><dd className="mt-1 font-semibold">{selectedPayout.status}</dd></div></dl>
+            <section className="mt-5">
+              <h3 className="font-bold text-slate-900">Sessions included in this payout</h3>
+              {selectedPayout.sessions.length === 0 ? <p className="mt-3 rounded-xl bg-slate-50 p-4 text-sm text-slate-500">No session details are linked to this payout.</p> : <div className="mt-3 max-h-64 overflow-auto rounded-xl border border-slate-200"><table className="w-full min-w-[440px] text-left text-sm"><thead className="sticky top-0 bg-slate-100 text-xs uppercase tracking-wide text-slate-500"><tr><th className="px-3 py-2.5">Learner / subject</th><th className="px-3 py-2.5">Date</th><th className="px-3 py-2.5">Hours</th><th className="px-3 py-2.5">Tutor amount</th></tr></thead><tbody className="divide-y divide-slate-100">{selectedPayout.sessions.map((session) => <tr key={session.id}><td className="px-3 py-2.5"><p className="font-semibold text-slate-800">{session.contract.request.child.name}</p><p className="text-xs text-slate-500">{session.contract.request.subject}</p></td><td className="whitespace-nowrap px-3 py-2.5">{session.date.toISOString().slice(0, 10)}</td><td className="px-3 py-2.5">{session.hours.toFixed(2)}</td><td className="whitespace-nowrap px-3 py-2.5 font-semibold text-teal-700">{currency} {(session.tutorAmount || 0).toFixed(2)}</td></tr>)}</tbody></table></div>}
+            </section>
             {selectedPayout.status === "CREATED" && <form action={markPayoutPaid} className="mt-5 flex flex-wrap items-end gap-3"><input type="hidden" name="payoutId" value={selectedPayout.id} /><label className="min-w-52 flex-1">Payment method<input name="method" placeholder="Cash or bank" required /></label><button className="btn" type="submit">Mark paid</button></form>}
           </section>
         </div>

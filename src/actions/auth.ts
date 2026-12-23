@@ -13,7 +13,7 @@ export async function login(formData: FormData) {
     });
   } catch (error) {
     if (error instanceof AuthError) {
-      redirect("/login?error=invalid");
+      redirect("/login?loginError=invalid");
     }
 
     throw error;

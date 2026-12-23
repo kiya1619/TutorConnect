@@ -1,4 +1,4 @@
-# TutorConnect
+# አስተማሪ ለልጄ
 
 Tutor–Parent Portal
 
@@ -67,7 +67,7 @@ Keep the .env file private.
 
 ## Manual setup
 
-Open a terminal inside the TutorConnect directory.
+Open a terminal inside the project directory.
 
 Start PostgreSQL:
 

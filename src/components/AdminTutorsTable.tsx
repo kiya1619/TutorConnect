@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { setTutorAccountStatus } from "@/actions/admin";
 
 type Tutor = {
   id: string;
@@ -8,6 +9,7 @@ type Tutor = {
   email: string;
   phone: string;
   status: "PENDING" | "APPROVED" | "REJECTED";
+  accountStatus: "ACTIVE" | "SUSPENDED";
   profilePicture: string | null;
   area: string;
   subjects: string[];
@@ -147,6 +149,9 @@ export default function AdminTutorsTable({
                     <span className={`badge ${statusStyles[tutor.status]}`}>
                       {tutor.status}
                     </span>
+                    {tutor.accountStatus === "SUSPENDED" && (
+                      <span className="mt-2 block text-xs font-semibold text-red-700">Account disabled</span>
+                    )}
                   </td>
 
                   <td className="px-5 py-4 text-slate-600">
@@ -334,6 +339,34 @@ export default function AdminTutorsTable({
                   </p>
                 </div>
               )}
+
+            <div className={`mt-8 rounded-2xl border p-5 ${selected.accountStatus === "ACTIVE" ? "border-red-200 bg-red-50" : "border-emerald-200 bg-emerald-50"}`}>
+              <h3 className={`font-bold ${selected.accountStatus === "ACTIVE" ? "text-red-900" : "text-emerald-900"}`}>Account access</h3>
+              <p className={`mt-2 text-sm leading-6 ${selected.accountStatus === "ACTIVE" ? "text-red-800" : "text-emerald-800"}`}>
+                {selected.accountStatus === "ACTIVE"
+                  ? "Disabling blocks this tutor from signing in and removes their profile from public tutor listings. Contract and payout history stays intact."
+                  : "This tutor cannot currently sign in and their profile is hidden from public tutor listings. Enable access to restore their account."}
+              </p>
+              <form
+                action={setTutorAccountStatus}
+                className="mt-4"
+                onSubmit={(event) => {
+                  const disabling = selected.accountStatus === "ACTIVE";
+                  const prompt = disabling
+                    ? `Disable ${selected.name}'s account? They will lose sign-in access. Existing contracts and payout history will be preserved.`
+                    : `Enable ${selected.name}'s account and restore sign-in access?`;
+                  if (!window.confirm(prompt)) {
+                    event.preventDefault();
+                  }
+                }}
+              >
+                <input type="hidden" name="tutorId" value={selected.id} />
+                <input type="hidden" name="status" value={selected.accountStatus === "ACTIVE" ? "SUSPENDED" : "ACTIVE"} />
+                <button type="submit" className={selected.accountStatus === "ACTIVE" ? "btn btn-danger" : "btn"}>
+                  {selected.accountStatus === "ACTIVE" ? "Disable account" : "Enable account"}
+                </button>
+              </form>
+            </div>
           </div>
         </div>
       )}

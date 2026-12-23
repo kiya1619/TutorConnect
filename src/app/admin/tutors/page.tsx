@@ -16,6 +16,7 @@ export default async function AdminTutorsPage() {
           name: true,
           email: true,
           phone: true,
+          status: true,
         },
       },
       education: {
@@ -63,6 +64,7 @@ export default async function AdminTutorsPage() {
           email: tutor.user.email,
           phone: tutor.user.phone,
           status: tutor.status,
+          accountStatus: tutor.user.status,
           profilePicture: tutor.profilePicture,
           area: tutor.area,
           subjects: tutor.subjects,

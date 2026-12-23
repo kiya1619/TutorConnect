@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import "./globals.css";
 import Header from "@/components/Header";
 import SystemToast from "@/components/SystemToast";
@@ -21,7 +22,9 @@ export default function RootLayout({
     <html lang="en">
       <body>
         <Header />
-        <SystemToast />
+        <Suspense fallback={null}>
+          <SystemToast />
+        </Suspense>
 
         <div className="app-content">
           <main>{children}</main>

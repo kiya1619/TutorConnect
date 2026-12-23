@@ -11,6 +11,63 @@ import { createParentNotification } from "@/lib/notifications";
 
 const dateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 
+export async function previewPayout(formData: FormData) {
+  await requireRole("ADMIN");
+  const parsed = z.object({
+    tutorId: z.string().cuid(),
+    fromDate: dateSchema,
+    toDate: dateSchema,
+  }).safeParse({
+    tutorId: formData.get("tutorId"),
+    fromDate: formData.get("fromDate"),
+    toDate: formData.get("toDate"),
+  });
+
+  if (!parsed.success || parsed.data.fromDate > parsed.data.toDate) {
+    return { error: "Choose a tutor and a valid date range." } as const;
+  }
+
+  const sessions = await db.sessionLog.findMany({
+    where: {
+      date: {
+        gte: new Date(`${parsed.data.fromDate}T00:00:00.000Z`),
+        lte: new Date(`${parsed.data.toDate}T00:00:00.000Z`),
+      },
+      contract: { tutorId: parsed.data.tutorId },
+    },
+    select: {
+      id: true,
+      date: true,
+      hours: true,
+      status: true,
+      tutorAmount: true,
+      payoutId: true,
+      contract: { select: { request: { select: { subject: true, child: { select: { name: true } } } } } },
+    },
+    orderBy: [{ date: "asc" }, { createdAt: "asc" }],
+  });
+
+  const eligible = sessions.filter((session) => session.status === "APPROVED" && !session.payoutId);
+  const totalHours = eligible.reduce((sum, session) => sum + Number(session.hours), 0);
+  const tutorAmount = eligible.reduce((sum, session) => sum + Number(session.tutorAmount || 0), 0);
+
+  return {
+    sessions: sessions.map((session) => ({
+      id: session.id,
+      date: session.date.toISOString().slice(0, 10),
+      hours: session.hours.toFixed(2),
+      status: session.status,
+      tutorAmount: session.tutorAmount?.toFixed(2) ?? "0.00",
+      included: session.status === "APPROVED" && !session.payoutId,
+      childName: session.contract.request.child.name,
+      subject: session.contract.request.subject,
+    })),
+    totalHours: totalHours.toFixed(2),
+    tutorAmount: tutorAmount.toFixed(2),
+    includedCount: eligible.length,
+  };
+}
+
 export async function createPayout(formData: FormData) {
   await requireRole("ADMIN");
 

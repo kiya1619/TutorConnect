@@ -6,7 +6,7 @@ export default async function LoginPage({
   searchParams,
 }: {
   searchParams: Promise<{
-    error?: string;
+    loginError?: string;
     registered?: string;
     parentRegistered?: string;
   }>;
@@ -88,7 +88,7 @@ export default async function LoginPage({
               </p>
             </div>
 
-            {params.error && (
+            {params.loginError && (
               <div className="alert-error mb-5 text-sm">
                 Incorrect credentials or unavailable account.
               </div>

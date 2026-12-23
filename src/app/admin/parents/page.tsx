@@ -1,5 +1,6 @@
-import { db } from "@/lib/db";
 import { requireRole } from "@/lib/access";
+import { db } from "@/lib/db";
+import AdminParentsTable from "@/components/AdminParentsTable";
 
 export default async function AdminParentsPage() {
   await requireRole("ADMIN");
@@ -11,170 +12,44 @@ export default async function AdminParentsPage() {
       city: true,
       latitude: true,
       longitude: true,
-
-      user: {
-        select: {
-          name: true,
-          phone: true,
-          email: true,
-          createdAt: true,
-        },
-      },
-
-      children: {
-        select: {
-          id: true,
-          name: true,
-          age: true,
-          grade: true,
-          school: true,
-          notes: true,
-        },
-      },
-
-      _count: {
-        select: {
-          requests: true,
-          contracts: true,
-        },
-      },
+      user: { select: { name: true, phone: true, email: true, status: true, createdAt: true } },
+      children: { select: { id: true, name: true, age: true, grade: true, school: true, notes: true } },
+      _count: { select: { requests: true, contracts: true } },
     },
-
-    orderBy: {
-      user: {
-        createdAt: "desc",
-      },
-    },
+    orderBy: { user: { createdAt: "desc" } },
   });
 
+  const activeCount = parents.filter((parent) => parent.user.status === "ACTIVE").length;
+
   return (
-    <div className="mx-auto max-w-7xl px-5 py-10">
-
-      <div className="mb-7">
-        <h1 className="text-3xl font-bold">
-          Registered parents
-        </h1>
-
-        <p className="mt-2 text-slate-500">
-          {parents.length} registered parent accounts
-        </p>
-      </div>
-
-      {parents.length === 0 && (
-        <div className="card text-center">
-          No parents have registered yet.
+    <div className="mx-auto max-w-7xl px-5 py-8 md:py-10">
+      <section className="relative isolate overflow-hidden rounded-[2rem] bg-gradient-to-br from-slate-950 via-slate-900 to-teal-950 p-7 text-white shadow-xl sm:p-10">
+        <div aria-hidden="true" className="absolute -right-20 -top-32 -z-10 h-80 w-80 rounded-full bg-teal-400/15 blur-3xl" />
+        <div className="flex flex-wrap items-end justify-between gap-6">
+          <div><p className="text-xs font-bold uppercase tracking-[.2em] text-teal-300">Administration · Families</p><h1 className="mt-3 text-3xl font-bold tracking-tight sm:text-4xl">Parent accounts</h1><p className="mt-3 max-w-2xl leading-7 text-slate-300">Browse family profiles, review children and contact details, and see their tutoring activity.</p></div>
+          <div className="rounded-2xl border border-white/10 bg-white/5 px-5 py-4 backdrop-blur-sm"><p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Registered parents</p><p className="mt-1 text-3xl font-bold">{parents.length}</p><p className="mt-1 text-xs text-teal-200">{activeCount} active</p></div>
         </div>
+      </section>
+
+      {parents.length === 0 ? (
+        <div className="mt-7 rounded-3xl border border-dashed border-slate-300 bg-white px-6 py-16 text-center text-slate-600">No parents have registered yet.</div>
+      ) : (
+        <AdminParentsTable parents={parents.map((parent) => ({
+          id: parent.userId,
+          name: parent.user.name,
+          phone: parent.user.phone,
+          email: parent.user.email,
+          accountStatus: parent.user.status,
+          createdAt: parent.user.createdAt.toISOString().slice(0, 10),
+          city: parent.city,
+          address: parent.address,
+          latitude: parent.latitude?.toString() ?? null,
+          longitude: parent.longitude?.toString() ?? null,
+          children: parent.children,
+          requestCount: parent._count.requests,
+          contractCount: parent._count.contracts,
+        }))} />
       )}
-
-      <div className="space-y-6">
-        {parents.map((parent) => (
-          <article
-            key={parent.userId}
-            className="card"
-          >
-            <h2 className="text-xl font-bold">
-              {parent.user.name}
-            </h2>
-
-            <div className="mt-5 grid gap-5 md:grid-cols-2">
-
-              <div>
-                <p className="text-sm text-slate-500">
-                  Email
-                </p>
-
-                <p className="break-all font-medium">
-                  {parent.user.email}
-                </p>
-              </div>
-
-              <div>
-                <p className="text-sm text-slate-500">
-                  Phone
-                </p>
-
-                <p className="font-medium">
-                  {parent.user.phone}
-                </p>
-              </div>
-
-              <div>
-                <p className="text-sm text-slate-500">
-                  Location
-                </p>
-
-                <p className="font-medium">
-                  {parent.city} — {parent.address}
-                </p>
-              </div>
-
-              <div>
-                <p className="text-sm text-slate-500">
-                  GPS coordinates
-                </p>
-
-                <p className="font-medium">
-                  {parent.latitude !== null &&
-                   parent.longitude !== null
-                    ? `${parent.latitude.toString()}, ${parent.longitude.toString()}`
-                    : "Not provided"}
-                </p>
-              </div>
-
-            </div>
-
-            <div className="mt-5 flex flex-wrap gap-3">
-
-              <span className="badge bg-teal-50 text-teal-800">
-                {parent.children.length} children
-              </span>
-
-              <span className="badge bg-blue-50 text-blue-800">
-                {parent._count.requests} requests
-              </span>
-
-              <span className="badge bg-purple-50 text-purple-800">
-                {parent._count.contracts} contracts
-              </span>
-
-            </div>
-
-            <details className="mt-5">
-              <summary className="cursor-pointer font-semibold text-teal-700">
-                View children
-              </summary>
-
-              <div className="mt-4 grid gap-4 md:grid-cols-2">
-                {parent.children.map((child) => (
-                  <div
-                    key={child.id}
-                    className="rounded-xl bg-slate-50 p-5"
-                  >
-                    <p className="font-semibold">
-                      {child.name}
-                    </p>
-
-                    <p className="mt-2 text-sm">
-                      Age {child.age} · {child.grade}
-                    </p>
-
-                    <p className="mt-2 text-sm text-slate-500">
-                      {child.school}
-                    </p>
-
-                    {child.notes && (
-                      <p className="mt-3 whitespace-pre-wrap text-sm text-slate-500">
-                        {child.notes}
-                      </p>
-                    )}
-                  </div>
-                ))}
-              </div>
-            </details>
-
-          </article>
-        ))}
-      </div>
     </div>
   );
 }

@@ -38,14 +38,13 @@ export default function TutorContractsList({
   currency: string;
 }) {
   const [search, setSearch] = useState("");
-  const [status, setStatus] = useState("");
+  const [status, setStatus] = useState<Contract["status"]>("ACTIVE");
   const [selectedId, setSelectedId] = useState("");
   const [isOpen, setIsOpen] = useState(false);
 
   const query = search.trim().toLowerCase();
   const filtered = contracts.filter((contract) => {
-    const matchesStatus =
-      !status || contract.status === status;
+    const matchesStatus = contract.status === status;
     const matchesSearch =
       !query ||
       [
@@ -72,7 +71,20 @@ export default function TutorContractsList({
 
   return (
     <div className="space-y-5">
-      <div className="card grid gap-4 md:grid-cols-[1fr_220px]">
+      <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+        <div className="mb-5 grid gap-3 sm:grid-cols-2">
+          {([
+            { value: "ACTIVE", label: "Active contracts", tone: "emerald" },
+            { value: "CANCELLED", label: "Terminated contracts", tone: "slate" },
+          ] as const).map((item) => {
+            const count = contracts.filter((contract) => contract.status === item.value).length;
+            const selected = status === item.value;
+            return <button key={item.value} type="button" onClick={() => setStatus(item.value)} aria-pressed={selected} className={`flex items-center justify-between rounded-2xl border p-4 text-left transition ${selected ? item.tone === "emerald" ? "border-emerald-300 bg-emerald-50 ring-2 ring-emerald-100" : "border-slate-300 bg-slate-100 ring-2 ring-slate-200" : "border-slate-200 bg-slate-50 hover:border-slate-300"}`}>
+              <span><span className="block text-sm font-bold text-slate-900">{item.label}</span><span className="mt-1 block text-xs text-slate-500">{selected ? "Currently viewing" : "View contract history"}</span></span>
+              <span className={`flex h-9 min-w-9 items-center justify-center rounded-full px-2 text-sm font-bold ${item.tone === "emerald" ? "bg-emerald-100 text-emerald-800" : "bg-slate-200 text-slate-700"}`}>{count}</span>
+            </button>;
+          })}
+        </div>
         <label>
           Search contracts
           <input
@@ -83,30 +95,20 @@ export default function TutorContractsList({
           />
         </label>
 
-        <label>
-          Filter by status
-          <select
-            value={status}
-            onChange={(event) => setStatus(event.target.value)}
-          >
-            <option value="">All contracts</option>
-            <option value="ACTIVE">Active</option>
-            <option value="CANCELLED">Terminated</option>
-          </select>
-        </label>
       </div>
 
       {filtered.length === 0 ? (
-        <div className="card text-center text-slate-500">
-          No contracts match your search.
+        <div className="rounded-3xl border border-dashed border-slate-300 bg-white px-6 py-12 text-center text-slate-500">
+          {query ? "No contracts match your search." : status === "ACTIVE" ? "No active contracts yet." : "No terminated contracts."}
         </div>
       ) : (
-        <div className="space-y-3">
+        <div className="grid gap-4 xl:grid-cols-2">
           {filtered.map((contract) => (
             <article
               key={contract.id}
-              className="card flex flex-wrap items-center justify-between gap-4"
+              className="group relative overflow-hidden rounded-3xl border border-slate-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:border-teal-200 hover:shadow-lg sm:p-6"
             >
+              <span aria-hidden="true" className={`absolute inset-x-0 top-0 h-1 ${contract.status === "ACTIVE" ? "bg-gradient-to-r from-teal-500 to-emerald-400" : "bg-slate-300"}`} />
               <div>
                 <h2 className="text-xl font-bold">
                   {contract.subject}
