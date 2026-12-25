@@ -1,7 +1,7 @@
 "use client";
 
-import { useMemo, useState, type FormEvent } from "react";
-import { terminateContract, updateContractStartDate } from "@/actions/contracts";
+import { useMemo, useState } from "react";
+import { completeContract, terminateContract } from "@/actions/contracts";
 
 type ContractRow = {
   id: string;
@@ -36,6 +36,8 @@ export default function AdminContractsTable({ contracts, currency }: { contracts
   const [modeFilter, setModeFilter] = useState("");
   const [showFilters, setShowFilters] = useState(false);
   const [selectedId, setSelectedId] = useState("");
+  const [showTerminationComment, setShowTerminationComment] = useState(false);
+  const [showCompletionConfirmation, setShowCompletionConfirmation] = useState(false);
 
   const filtered = useMemo(() => {
     const search = query.trim().toLowerCase();
@@ -97,7 +99,7 @@ export default function AdminContractsTable({ contracts, currency }: { contracts
                   <td className="whitespace-nowrap px-5 py-4 font-medium text-slate-700">{contract.startDate}</td>
                   <td className="whitespace-nowrap px-5 py-4 font-semibold text-slate-800">{currency} {contract.hourlyRate}</td>
                   <td className="px-5 py-4"><span className={`rounded-full px-2.5 py-1 text-[11px] font-bold uppercase ${statusStyles[contract.status]}`}>{contract.status}</span></td>
-                  <td className="px-5 py-4 text-right"><button type="button" onClick={() => setSelectedId(contract.id)} className="rounded-lg px-3 py-2 font-semibold text-teal-800 hover:bg-teal-100">View more</button></td>
+                  <td className="px-5 py-4 text-right"><button type="button" onClick={() => { setSelectedId(contract.id); setShowTerminationComment(false); setShowCompletionConfirmation(false); }} className="rounded-lg px-3 py-2 font-semibold text-teal-800 hover:bg-teal-100">View more</button></td>
                 </tr>)}
               </tbody>
             </table>
@@ -116,8 +118,41 @@ export default function AdminContractsTable({ contracts, currency }: { contracts
             <section className="mt-4 rounded-2xl bg-slate-50 p-5"><h3 className="font-bold text-slate-900">Preferred schedule</h3><p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-slate-700">{selected.schedule}</p></section>
 
             <div className="mt-5 flex flex-wrap items-end gap-4 border-t border-slate-100 pt-5">
-              <form action={updateContractStartDate} className="flex flex-wrap items-end gap-3"><input type="hidden" name="contractId" value={selected.id} /><label>Adjust start date<input name="startDate" type="date" defaultValue={selected.startDate} min="1900-01-01" max={selected.endDate || undefined} required /></label><button type="submit" className="btn btn-secondary">Save start date</button></form>
-              {selected.status === "ACTIVE" && <form action={terminateContract} onSubmit={(event: FormEvent<HTMLFormElement>) => { if (!window.confirm(`Terminate the ${selected.subject} contract for ${selected.childName}? The parent will be able to rate the tutor.`)) event.preventDefault(); }}><input type="hidden" name="contractId" value={selected.id} /><button type="submit" className="btn btn-danger">Terminate contract</button></form>}
+              {selected.status === "ACTIVE" && <>
+                {!showCompletionConfirmation ? (
+                  <button type="button" className="btn" onClick={() => setShowCompletionConfirmation(true)}>Complete contract</button>
+                ) : (
+                  <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/60 p-4" role="presentation">
+                    <div role="dialog" aria-modal="true" aria-labelledby="complete-contract-title" className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
+                      <p id="complete-contract-title" className="text-lg font-bold text-slate-950">Complete this contract?</p>
+                      <p className="mt-2 text-sm leading-6 text-slate-600">This marks the agreement as successfully fulfilled and closes the related request.</p>
+                      <form action={completeContract} className="mt-5 flex flex-wrap gap-2">
+                        <input type="hidden" name="contractId" value={selected.id} />
+                        <button type="submit" className="btn">Confirm completion</button>
+                        <button type="button" className="btn btn-secondary" onClick={() => setShowCompletionConfirmation(false)}>Cancel</button>
+                      </form>
+                    </div>
+                  </div>
+                )}
+                {!showTerminationComment ? (
+                  <button type="button" className="btn btn-danger" onClick={() => setShowTerminationComment(true)}>Terminate contract</button>
+                ) : (
+                  <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/60 p-4" role="presentation">
+                    <div role="dialog" aria-modal="true" aria-labelledby="terminate-contract-title" className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
+                      <p id="terminate-contract-title" className="text-lg font-bold text-slate-950">Terminate this contract?</p>
+                      <p className="mt-2 text-sm leading-6 text-slate-600">Add an optional comment explaining why this agreement is being stopped.</p>
+                      <form action={terminateContract} className="mt-5">
+                        <input type="hidden" name="contractId" value={selected.id} />
+                        <label>Termination comment (optional)<textarea name="comment" rows={3} maxLength={1000} placeholder="Why is this contract being terminated?" /></label>
+                        <div className="mt-4 flex flex-wrap gap-2">
+                          <button type="submit" className="btn btn-danger">Confirm termination</button>
+                          <button type="button" className="btn btn-secondary" onClick={() => setShowTerminationComment(false)}>Cancel</button>
+                        </div>
+                      </form>
+                    </div>
+                  </div>
+                )}
+              </>}
             </div>
           </section>
         </div>

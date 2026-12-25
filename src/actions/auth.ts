@@ -1,7 +1,7 @@
 "use server";
 
 import { signIn, signOut } from "@/auth";
-import { AuthError } from "next-auth";
+import { AuthError, CredentialsSignin } from "next-auth";
 import { redirect } from "next/navigation";
 
 export async function login(formData: FormData) {
@@ -13,6 +13,9 @@ export async function login(formData: FormData) {
     });
   } catch (error) {
     if (error instanceof AuthError) {
+      if (error instanceof CredentialsSignin && error.code === "account_locked") {
+        redirect("/login?loginError=locked");
+      }
       redirect("/login?loginError=invalid");
     }
 
@@ -23,5 +26,11 @@ export async function login(formData: FormData) {
 export async function logout() {
   await signOut({
     redirectTo: "/login",
+  });
+}
+
+export async function timeoutLogout() {
+  await signOut({
+    redirectTo: "/login?reason=timeout",
   });
 }

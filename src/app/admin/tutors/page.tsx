@@ -1,6 +1,7 @@
 import { requireRole } from "@/lib/access";
 import { db } from "@/lib/db";
 import AdminTutorsTable from "@/components/AdminTutorsTable";
+import Link from "next/link";
 
 export default async function AdminTutorsPage() {
   await requireRole("ADMIN");
@@ -42,18 +43,13 @@ export default async function AdminTutorsPage() {
 
   return (
     <div className="mx-auto max-w-7xl px-5 py-10">
-      <div className="mb-7">
-        <p className="text-sm font-semibold uppercase tracking-widest text-teal-700">
-          Administration
-        </p>
-
-        <h1 className="mt-2 text-3xl font-bold">
-          All tutors
-        </h1>
-
-        <p className="mt-2 text-slate-500">
-          {tutors.length} registered tutors
-        </p>
+      <div className="mb-7 flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className="text-sm font-semibold uppercase tracking-widest text-teal-700">Administration</p>
+          <h1 className="mt-2 text-3xl font-bold">All tutors</h1>
+          <p className="mt-2 text-slate-500">{tutors.length} registered tutors</p>
+        </div>
+        <Link href="/admin/register/tutors" className="btn">+ Add tutor</Link>
       </div>
 
       <AdminTutorsTable

@@ -88,6 +88,7 @@ model User {
   conversationsAsFirst Conversation[] @relation("ConversationFirst")
   conversationsAsSecond Conversation[] @relation("ConversationSecond")
   sentMessages Message[]
+  loginEvents LoginEvent[]
 
   @@map("users")
 }
@@ -384,4 +385,28 @@ model AuditLog {
   @@index([actorId])
   @@index([createdAt])
   @@map("audit_log")
+}
+
+model LoginEvent {
+  id        String   @id @default(cuid())
+  userId    String
+  ipAddress String   @db.VarChar(45)
+  userAgent String?  @db.VarChar(512)
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([createdAt])
+  @@index([userId, createdAt])
+  @@map("login_events")
+}
+
+model DatabaseMetricSnapshot {
+  id                   String   @id @default(cuid())
+  transactionsCommitted BigInt
+  transactionsRolledBack BigInt
+  sampledAt            DateTime @default(now())
+
+  @@index([sampledAt])
+  @@map("database_metric_snapshots")
 }

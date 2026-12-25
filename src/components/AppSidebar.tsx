@@ -16,6 +16,8 @@ const roleLinks: Record<Role, { label: string; href: string }[]> = {
     { label: "Session reviews", href: "/admin/sessions" },
     { label: "Finance", href: "/admin/finance" },
     { label: "Reports", href: "/admin/reports" },
+    { label: "Database", href: "/admin/database" },
+    { label: "Login IP history", href: "/admin/login-activity" },
   ],
   PARENT: [
     { label: "Dashboard", href: "/parent" },

@@ -29,7 +29,7 @@ export default async function HomePage() {
               <span className="h-2 w-2 rounded-full bg-teal-300" /> Learning support that fits your family
             </span>
             <h1 className="mt-7 max-w-3xl text-5xl font-bold leading-[1.08] tracking-tight sm:text-6xl lg:text-7xl">
-              Help your child <span className="text-teal-300">feel confident</span> in every subject.
+              ልጅዎ በሁሉም የትምህርት ዓይነት በራስ መተማመን እንዲኖረው ያግዙ።
             </h1>
             <p className="mt-6 max-w-xl text-lg leading-8 text-slate-300">
               Find a qualified tutor for thoughtful one-to-one lessons at home or online. Set your child’s needs, then let our team help make the right match.

@@ -5,6 +5,7 @@ import AppSidebar from "./AppSidebar";
 import { logout } from "@/actions/auth";
 import Link from "next/link";
 import NotificationMenu from "./NotificationMenu";
+import IdleSessionTimeout from "./IdleSessionTimeout";
 
 export default async function Header() {
   const user = await currentUser();
@@ -16,10 +17,11 @@ export default async function Header() {
 
   return (
     <>
+      <IdleSessionTimeout />
       <header className="sticky top-0 z-50 flex min-h-[76px] items-center gap-3 border-b border-slate-200 bg-white px-5 shadow-sm">
         <Link href="/dashboard" aria-label="አስተማሪ ለልጄ dashboard" className="mr-auto flex shrink-0 items-center gap-2">
           <img src="/logo.png" alt="" width={46} height={46} className="h-11 w-11 rounded-xl object-contain" />
-          <span className="text-base font-bold text-slate-900 sm:text-lg">Tutor<span className="text-teal-700">Connect</span></span>
+          <span className="text-base font-bold text-slate-900 sm:text-lg">አስተማሪ ለልጄ</span>
         </Link>
         <details className="relative">
           <summary className="flex cursor-pointer list-none items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5 hover:border-teal-200 hover:bg-teal-50 sm:gap-3 sm:px-3">

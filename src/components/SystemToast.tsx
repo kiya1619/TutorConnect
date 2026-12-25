@@ -13,6 +13,7 @@ const successMessages: Record<string, string> = {
   settings: "Report settings saved successfully.",
   "start-date": "Contract start date updated successfully.",
   terminated: "Contract terminated. The parent can now rate the tutor.",
+  completed: "Contract completed successfully.",
   assigned: "Tutor assigned and contract created successfully.",
   "payout-created": "Tutor payout created successfully.",
   "payout-paid": "Payout marked as paid.",

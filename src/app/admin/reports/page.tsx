@@ -17,6 +17,10 @@ export default async function AdminReportsPage({
       orderBy: { user: { name: "asc" } },
     }),
     db.tutor.findMany({
+      where: {
+        status: "APPROVED",
+        user: { role: "TUTOR", status: "ACTIVE" },
+      },
       include: { user: { select: { name: true } } },
       orderBy: { user: { name: "asc" } },
     }),

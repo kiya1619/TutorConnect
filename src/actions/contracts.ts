@@ -30,6 +30,11 @@ const contractEditSchema = z.object({
 
 const terminateContractSchema = z.object({
   contractId: z.string().cuid(),
+  comment: z.string().trim().max(1000),
+});
+
+const completeContractSchema = z.object({
+  contractId: z.string().cuid(),
 });
 
 const ratingSchema = z.object({
@@ -137,6 +142,7 @@ export async function terminateContract(form: FormData) {
 
   const result = terminateContractSchema.safeParse({
     contractId: form.get("contractId"),
+    comment: form.get("comment") || "",
   });
 
   if (!result.success) {
@@ -206,6 +212,7 @@ export async function terminateContract(form: FormData) {
             tutorId: contract.tutorId,
             requestId: contract.requestId,
             endDate: endDate.toISOString().slice(0, 10),
+            comment: result.data.comment || null,
           },
         },
       });
@@ -227,7 +234,7 @@ export async function terminateContract(form: FormData) {
       type: "CONTRACT_TERMINATED",
       title: "Tutor contract terminated",
       message:
-        `Your tutor contract for ${notificationTarget.value.subject} was terminated.`,
+        `Your tutor contract for ${notificationTarget.value.subject} was terminated.${result.data.comment ? ` Comment: ${result.data.comment}` : ""}`,
       href: "/parent/tutors",
     });
   }
@@ -239,6 +246,105 @@ export async function terminateContract(form: FormData) {
   revalidatePath("/tutor/contracts");
 
   redirect("/admin/contracts?success=terminated");
+}
+
+export async function completeContract(form: FormData) {
+  const admin = await requireRole("ADMIN");
+
+  const result = completeContractSchema.safeParse({
+    contractId: form.get("contractId"),
+  });
+
+  if (!result.success) {
+    redirect("/admin/contracts?error=invalid");
+  }
+
+  const today = new Date();
+  const endDate = new Date(Date.UTC(
+    today.getUTCFullYear(),
+    today.getUTCMonth(),
+    today.getUTCDate()
+  ));
+
+  const notificationTarget: {
+    value: { parentId: string; subject: string } | null;
+  } = { value: null };
+
+  try {
+    await db.$transaction(async (tx) => {
+      const contract = await tx.contract.findUnique({
+        where: { id: result.data.contractId },
+        select: {
+          status: true,
+          requestId: true,
+          parentId: true,
+          tutorId: true,
+          request: { select: { subject: true } },
+        },
+      });
+
+      if (!contract || contract.status !== "ACTIVE") {
+        redirect("/admin/contracts?error=unavailable");
+      }
+
+      notificationTarget.value = {
+        parentId: contract.parentId,
+        subject: contract.request.subject,
+      };
+
+      await tx.contract.update({
+        where: { id: result.data.contractId },
+        data: { status: "COMPLETED", endDate },
+      });
+
+      await tx.tutorRequest.update({
+        where: { id: contract.requestId },
+        data: { status: "CLOSED" },
+      });
+
+      await tx.auditLog.create({
+        data: {
+          actorId: admin.id,
+          action: "CONTRACT_COMPLETED",
+          entityType: "CONTRACT",
+          entityId: result.data.contractId,
+          details: {
+            parentId: contract.parentId,
+            tutorId: contract.tutorId,
+            requestId: contract.requestId,
+            endDate: endDate.toISOString().slice(0, 10),
+          },
+        },
+      });
+    });
+  } catch (error) {
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === "P2025"
+    ) {
+      redirect("/admin/contracts?error=unavailable");
+    }
+
+    throw error;
+  }
+
+  if (notificationTarget.value) {
+    await createParentNotification({
+      parentId: notificationTarget.value.parentId,
+      type: "CONTRACT_COMPLETED",
+      title: "Tutor contract completed",
+      message: `Your tutor contract for ${notificationTarget.value.subject} was completed successfully.`,
+      href: "/parent/tutors",
+    });
+  }
+
+  revalidatePath("/admin/contracts");
+  revalidatePath("/parent");
+  revalidatePath("/parent/requests");
+  revalidatePath("/parent/tutors");
+  revalidatePath("/tutor/contracts");
+
+  redirect("/admin/contracts?success=completed");
 }
 
 export async function rateTutor(form: FormData) {

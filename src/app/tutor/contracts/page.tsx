@@ -5,7 +5,7 @@ import TutorContractsList from "@/components/TutorContractsList";
 export default async function TutorContractsPage() {
   const user = await requireRole("TUTOR");
   const contracts = await db.contract.findMany({
-    where: { tutorId: user.id, status: { in: ["ACTIVE", "CANCELLED"] }, tutor: { status: "APPROVED" } },
+    where: { tutorId: user.id, status: { in: ["ACTIVE", "COMPLETED", "CANCELLED"] }, tutor: { status: "APPROVED" } },
     select: {
       id: true,
       startDate: true,
@@ -37,9 +37,11 @@ export default async function TutorContractsPage() {
           childGrade: contract.request.child.grade,
           mode: contract.request.mode,
           schedule: contract.request.schedule,
-          status: contract.status === "CANCELLED" ? "CANCELLED" as const : "ACTIVE" as const,
+          status: contract.status,
           startDate: contract.startDate.toISOString().slice(0, 10),
           endDate: contract.endDate?.toISOString().slice(0, 10) ?? null,
+          parentRatePerHour: contract.hourlyRate.toFixed(2),
+          commissionPercent: contract.commissionPercent.toFixed(2),
           earningsPerHour: earnings.toFixed(2),
           sessions: contract.sessions.map((session) => ({
             id: session.id,

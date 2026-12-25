@@ -158,12 +158,11 @@ export default function SessionForm({
         />
       </label>
 
-      <div className="rounded-xl bg-amber-50 p-5 text-sm leading-6 text-amber-900">
-        This session will be submitted for administrator
-        review. Earnings will be recorded only after approval.
+      <div className="rounded-xl bg-teal-50 p-5 text-sm leading-6 text-teal-900">
+        Your session log is saved immediately. The administrator reviews logs and approves the calculated earnings by date range.
       </div>
 
-      <SubmitButton label="Submit session for approval" />
+      <SubmitButton label="Save session log" />
 
     </form>
   );

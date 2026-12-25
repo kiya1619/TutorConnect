@@ -1,12 +1,14 @@
 import Link from "next/link";
 import { login } from "@/actions/auth";
 import SubmitButton from "@/components/SubmitButton";
+import DismissibleNotice from "@/components/DismissibleNotice";
 
 export default async function LoginPage({
   searchParams,
 }: {
   searchParams: Promise<{
     loginError?: string;
+    reason?: string;
     registered?: string;
     parentRegistered?: string;
   }>;
@@ -71,7 +73,6 @@ export default async function LoginPage({
             </div>
           </div>
         </section>
-
         <section className="flex items-center px-7 py-10 sm:px-12 sm:py-14 lg:px-16">
           <div className="w-full">
             <div className="mb-8">
@@ -90,8 +91,14 @@ export default async function LoginPage({
 
             {params.loginError && (
               <div className="alert-error mb-5 text-sm">
-                Incorrect credentials or unavailable account.
+                {params.loginError === "locked"
+                  ? "Your account is locked. Please contact the administrator for assistance."
+                  : "Incorrect credentials or unavailable account."}
               </div>
+            )}
+
+            {params.reason === "timeout" && (
+              <DismissibleNotice message="You were signed out because your session was inactive for too long. Please sign in again to continue." />
             )}
 
             {params.registered && (

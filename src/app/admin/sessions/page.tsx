@@ -5,6 +5,8 @@ import type { SessionStatus } from "@prisma/client";
 
 import AdminSessionsTable from "@/components/AdminSessionsTable";
 import SessionReviewForm from "@/components/SessionReviewForm";
+import SessionRangeApprovalPanel from "@/components/SessionRangeApprovalPanel";
+import PdfExportButton from "@/components/PdfExportButton";
 
 import {
   platformToday,
@@ -22,11 +24,17 @@ export default async function AdminSessionsPage({
     status?: string;
     success?: string;
     error?: string;
+    count?: string;
+    tutorId?: string;
+    fromDate?: string;
+    toDate?: string;
   }>;
 }) {
   await requireRole("ADMIN");
 
   const params = await searchParams;
+  const validDate = (value?: string) => Boolean(value && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(new Date(`${value}T00:00:00.000Z`).getTime()));
+  const validRange = validDate(params.fromDate) && validDate(params.toDate) && params.fromDate! <= params.toDate!;
 
   const statuses: SessionStatus[] = [
     "SUBMITTED",
@@ -40,12 +48,20 @@ export default async function AdminSessionsPage({
       (status) => status === params.status
     ) || "SUBMITTED";
 
-  const [logs, counts, summary] =
+  const [logs, counts, summary, tutors] =
     await Promise.all([
 
-      db.sessionLog.findMany({
+      params.tutorId
+        ? db.sessionLog.findMany({
         where: {
           status: selected,
+          contract: { tutorId: params.tutorId },
+          ...(validRange ? {
+            date: {
+              gte: new Date(`${params.fromDate}T00:00:00.000Z`),
+              lte: new Date(`${params.toDate}T00:00:00.000Z`),
+            },
+          } : {}),
         },
 
         include: {
@@ -100,10 +116,15 @@ export default async function AdminSessionsPage({
           { date: "desc" },
           { createdAt: "desc" },
         ],
-      }),
+      })
+        : Promise.resolve([]),
 
       db.sessionLog.groupBy({
         by: ["status"],
+
+        where: params.tutorId
+          ? { contract: { tutorId: params.tutorId } }
+          : { id: "__no_selected_tutor__" },
 
         _count: {
           _all: true,
@@ -113,6 +134,9 @@ export default async function AdminSessionsPage({
       db.sessionLog.aggregate({
         where: {
           status: "APPROVED",
+          ...(params.tutorId
+            ? { contract: { tutorId: params.tutorId } }
+            : { id: "__no_selected_tutor__" }),
         },
 
         _sum: {
@@ -123,12 +147,61 @@ export default async function AdminSessionsPage({
         },
       }),
 
+      db.tutor.findMany({
+        where: {
+          status: "APPROVED",
+          user: { role: "TUTOR", status: "ACTIVE" },
+        },
+        select: { userId: true, user: { select: { name: true } } },
+        orderBy: { user: { name: "asc" } },
+      }),
+
     ]);
 
   const currency =
     process.env.DEFAULT_CURRENCY || "USD";
 
   const today = platformToday();
+  const selectedTutor = tutors.find((tutor) => tutor.userId === params.tutorId);
+  const approvedRangeLogs = params.success === "range-approved" && validRange
+    ? await db.sessionLog.findMany({
+        where: {
+          status: "APPROVED",
+          date: {
+            gte: new Date(`${params.fromDate}T00:00:00.000Z`),
+            lte: new Date(`${params.toDate}T00:00:00.000Z`),
+          },
+          ...(params.tutorId ? { contract: { tutorId: params.tutorId } } : {}),
+        },
+        select: {
+          contractId: true,
+          contract: {
+            select: {
+              parent: { select: { user: { select: { name: true } } } },
+              request: { select: { child: { select: { name: true } } } },
+            },
+          },
+        },
+      })
+    : [];
+  const approvedReportTargets = [...new Map(approvedRangeLogs.map((log) => [log.contractId, {
+    contractId: log.contractId,
+    parent: log.contract.parent.user.name,
+    child: log.contract.request.child.name,
+  }])).values()];
+
+  const successMessage = params.success === "range-approved"
+    ? `${params.count || "Selected"} session logs and their calculated amounts were approved.`
+    : params.success
+      ? "Session review saved. Financial snapshots were recorded where applicable."
+      : "";
+  const errorMessage = params.error === "range-confirmation"
+    ? "Confirm that you reviewed the logs and amounts before approving the range."
+    : params.error === "range-empty"
+      ? "No eligible submitted logs were found in that date range."
+      : params.error === "conflict"
+        ? "Another administrator changed a log. Refresh and preview the range again."
+        : "";
 
   const messages: Record<string, string> = {
     approved:
@@ -174,11 +247,52 @@ export default async function AdminSessionsPage({
         </h1>
 
         <p className="mt-3 text-slate-500">
-          Confirm teaching hours before recording
-          charges and tutor earnings.
+          Review session logs and approve calculated charges and tutor earnings, individually or by date range.
         </p>
 
       </div>
+
+      {successMessage && <p role="status" className="alert-success mb-5">{successMessage}</p>}
+      {errorMessage && <p role="alert" className="alert-error mb-5">{errorMessage}</p>}
+
+      <SessionRangeApprovalPanel
+        tutors={tutors.map((tutor) => ({ id: tutor.userId, name: tutor.user.name }))}
+        currency={currency}
+      />
+
+      {params.success === "range-approved" && approvedReportTargets.length > 0 && (
+        <section className="card mb-7">
+          <h2 className="text-lg font-bold text-slate-950">Export approved family reports</h2>
+          <p className="mt-1 text-sm text-slate-500">Download one report per family for the approved range.</p>
+          <div className="mt-4 flex flex-wrap gap-2">
+            {approvedReportTargets.map((target) => {
+              const query = new URLSearchParams({
+                fromDate: params.fromDate!,
+                toDate: params.toDate!,
+                contractId: target.contractId,
+                status: "APPROVED",
+              });
+              return <PdfExportButton key={target.contractId} href={`/api/admin/session-report?${query.toString()}`}>PDF for {target.parent} · {target.child}</PdfExportButton>;
+            })}
+          </div>
+        </section>
+      )}
+
+      <section className="card mb-7">
+        <h2 className="text-lg font-bold text-slate-950">Choose a tutor</h2>
+        <p className="mt-1 text-sm text-slate-500">Select a tutor to load their session logs.</p>
+        <form method="get" action="/admin/sessions" className="mt-4 flex flex-wrap items-end gap-3">
+          <input type="hidden" name="status" value={selected} />
+          <label className="min-w-64 flex-1">Tutor
+            <select name="tutorId" defaultValue={selectedTutor?.userId ?? ""} required>
+              <option value="" disabled>Select a tutor</option>
+              {tutors.map((tutor) => <option key={tutor.userId} value={tutor.userId}>{tutor.user.name}</option>)}
+            </select>
+          </label>
+          <button type="submit" className="btn">View sessions</button>
+        </form>
+        {selectedTutor && <p className="mt-3 text-sm font-semibold text-teal-800">Showing sessions for {selectedTutor.user.name}</p>}
+      </section>
 
       <section className="mb-7 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
 
@@ -243,7 +357,7 @@ export default async function AdminSessionsPage({
           return (
             <Link
               key={status}
-              href={`/admin/sessions?status=${status}`}
+              href={`/admin/sessions?status=${status}${params.tutorId ? `&tutorId=${encodeURIComponent(params.tutorId)}` : ""}`}
               className={
                 selected === status
                   ? "btn"
@@ -259,7 +373,14 @@ export default async function AdminSessionsPage({
 
       </nav>
 
-      {logs.length === 0 && (
+      {!selectedTutor && (
+        <section className="card py-14 text-center">
+          <h2 className="text-xl font-bold">Select a tutor to view session logs</h2>
+          <p className="mt-3 text-slate-500">Their sessions will appear here after you choose them above.</p>
+        </section>
+      )}
+
+      {selectedTutor && logs.length === 0 && (
         <section className="card py-14 text-center">
 
           <h2 className="text-xl font-bold">

@@ -1,4 +1,4 @@
-import NextAuth from "next-auth";
+import NextAuth, { CredentialsSignin } from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
@@ -9,6 +9,10 @@ const loginSchema = z.object({
   email: z.string().trim().email().max(254),
   password: z.string().min(1),
 });
+
+class RejectedTutorSignin extends CredentialsSignin {
+  code = "account_locked";
+}
 
 export const {
   handlers,
@@ -34,7 +38,7 @@ export const {
         password: { type: "password" },
       },
 
-      async authorize(credentials) {
+      async authorize(credentials, request) {
         const parsed = loginSchema.safeParse(credentials);
 
         if (!parsed.success) {
@@ -45,6 +49,7 @@ export const {
           where: {
             email: parsed.data.email.toLowerCase(),
           },
+          include: { tutor: { select: { status: true } } },
         });
 
         if (!user || user.status !== "ACTIVE") {
@@ -58,6 +63,25 @@ export const {
 
         if (!valid) {
           return null;
+        }
+
+        if (user.role === "TUTOR" && user.tutor?.status === "REJECTED") {
+          throw new RejectedTutorSignin();
+        }
+
+        const forwardedFor = request.headers.get("x-forwarded-for");
+        const ipAddress = (
+          request.headers.get("x-real-ip") ?? forwardedFor?.split(",")[0] ?? "unknown"
+        ).trim().slice(0, 45) || "unknown";
+        const userAgent = request.headers.get("user-agent")?.slice(0, 512) ?? null;
+
+        try {
+          await db.loginEvent.create({
+            data: { userId: user.id, ipAddress, userAgent },
+          });
+        } catch (error) {
+          // Login history is best-effort so a pending migration cannot block sign-in.
+          console.error("Failed to save login history", error);
         }
 
         return {
